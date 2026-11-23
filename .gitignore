@@ -18,6 +18,11 @@ logs
 # 杂项
 .DS_Store
 
+# 临时截图 / 预览产物（主题联调时产生，不入库）
+.preview-*
+.cdp-*
+.panel-*
+
 # 本地环境文件
 .env
 .env.*
