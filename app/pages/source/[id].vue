@@ -245,7 +245,7 @@ onMounted(() => {
           <h1 class="text-xl font-semibold mb-2 line-clamp-2">
             {{ source.title }}
           </h1>
-          <div class="flex items-center gap-3 text-sm text-gray-500 flex-wrap">
+          <div class="flex items-center gap-3 text-sm text-muted flex-wrap">
             <span v-if="source.cat" class="flex items-center gap-1">
               <LayoutGrid class="size-4" />
               {{ source.cat }}
@@ -298,7 +298,7 @@ onMounted(() => {
           class="bg-elevated p-2 rounded-sm text-xs border border-muted max-h-56 overflow-auto text-toned"
           >{{ fetchedMenu || source.menu }}</pre
         >
-        <p v-if="menuError" class="text-xs text-red-400 mt-1">
+        <p v-if="menuError" class="text-xs text-error mt-1">
           {{ menuError }}
         </p>
       </section>
@@ -322,7 +322,7 @@ onMounted(() => {
           >
             {{ fetchingMenu ? "获取中..." : "获取菜单" }}
           </UButton>
-          <p v-if="menuError" class="text-xs text-red-400">
+          <p v-if="menuError" class="text-xs text-error">
             {{ menuError }}
           </p>
         </div>
@@ -345,7 +345,7 @@ onMounted(() => {
             >
               获取下载链接
             </UButton>
-            <p v-if="fetchError" class="text-xs text-red-400">
+            <p v-if="fetchError" class="text-xs text-error">
               {{ fetchError }}
             </p>
           </div>

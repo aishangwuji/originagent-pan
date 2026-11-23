@@ -74,9 +74,9 @@ const removeHotword = (index: number) => {
     <UCard>
       <div class="flex items-center gap-3 mb-6">
         <div
-          class="w-10 h-10 shrink-0 bg-orange-600 rounded-lg flex items-center justify-center"
+          class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
         >
-          <TrendingUp class="w-5 h-5 text-white" />
+          <TrendingUp class="w-5 h-5 text-primary" />
         </div>
         <div>
           <h3 class="font-medium">热门搜索词</h3>

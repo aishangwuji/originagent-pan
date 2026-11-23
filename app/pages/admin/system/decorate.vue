@@ -177,9 +177,9 @@ const reset = async () => {
       <template #header>
         <div class="flex items-center gap-3">
           <div
-            class="w-10 h-10 shrink-0 bg-sky-600 rounded-lg flex items-center justify-center"
+            class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
           >
-            <Globe class="w-5 h-5 text-white" />
+            <Globe class="w-5 h-5 text-primary" />
           </div>
           <div class="min-w-0">
             <h3 class="font-medium">站点标题与描述</h3>
@@ -262,7 +262,7 @@ const reset = async () => {
           <div
             class="w-10 h-10 shrink-0 bg-violet-600 rounded-lg flex items-center justify-center"
           >
-            <Smartphone class="w-5 h-5 text-white" />
+            <Smartphone class="w-5 h-5 text-primary" />
           </div>
           <div class="min-w-0">
             <h3 class="font-medium">APP 下载配置</h3>

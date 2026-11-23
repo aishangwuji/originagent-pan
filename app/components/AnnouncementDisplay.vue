@@ -36,28 +36,28 @@ const map: Record<
   }
 > = {
   INFO: {
-    color: "text-blue-400",
+    color: "text-info",
     icon: "i-lucide-info",
     alert: "info",
-    dialog: "bg-blue-500/20 text-blue-400",
+    dialog: "bg-info/12 text-info",
   },
   WARN: {
-    color: "text-yellow-400",
+    color: "text-warning",
     icon: "i-lucide-alert-triangle",
     alert: "warning",
-    dialog: "bg-yellow-500/20 text-yellow-400",
+    dialog: "bg-warning/12 text-warning",
   },
   ERROR: {
-    color: "text-red-400",
+    color: "text-error",
     icon: "i-lucide-x-circle",
     alert: "error",
-    dialog: "bg-red-500/20 text-red-400",
+    dialog: "bg-error/12 text-error",
   },
   SUCCESS: {
-    color: "text-green-400",
+    color: "text-success",
     icon: "i-lucide-check-circle",
     alert: "success",
-    dialog: "bg-green-500/20 text-green-400",
+    dialog: "bg-success/12 text-success",
   },
 };
 
@@ -244,7 +244,7 @@ watch(normalList, () => {
                 <h3 class="text-lg font-medium">
                   {{ currentDialog.title }}
                 </h3>
-                <p class="text-xs text-gray-500">
+                <p class="text-xs text-dimmed">
                   <NuxtTime :datetime="currentDialog.createdAt" relative />
                 </p>
               </div>

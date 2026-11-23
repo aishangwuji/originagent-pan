@@ -60,7 +60,6 @@ function selectFontSize(fontSize: FontSizeValue) {
               color="neutral"
               variant="ghost"
               square
-              icon="i-lucide-rotate-ccw"
               aria-label="恢复默认"
               title="恢复默认"
               @click="reset"

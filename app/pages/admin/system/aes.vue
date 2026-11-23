@@ -240,9 +240,9 @@ const saveAesConfig = async () => {
     <UCard>
       <div class="flex items-center gap-3 mb-6">
         <div
-          class="w-10 h-10 shrink-0 bg-yellow-600 rounded-lg flex items-center justify-center"
+          class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
         >
-          <Key class="w-5 h-5 text-white" />
+          <Key class="w-5 h-5 text-primary" />
         </div>
         <div>
           <h3 class="font-medium">AES-CBC 密钥</h3>
@@ -298,9 +298,9 @@ const saveAesConfig = async () => {
     <UCard>
       <div class="flex items-center gap-3 mb-6">
         <div
-          class="w-10 h-10 shrink-0 bg-emerald-600 rounded-lg flex items-center justify-center"
+          class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
         >
-          <ShieldCheck class="w-5 h-5 text-white" />
+          <ShieldCheck class="w-5 h-5 text-primary" />
         </div>
         <div>
           <h3 class="font-medium">人机验证（验证码）</h3>

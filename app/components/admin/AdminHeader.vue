@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 
 const { username, logout } = useAuth();
 const router = useRouter();
+const { siteShortTitle } = await useSiteSeo();
 
 const handleLogout = () => {
   logout();
@@ -12,17 +13,27 @@ const handleLogout = () => {
 </script>
 
 <template>
-  <header class="bg-default border-b border-default p-4">
-    <div class="flex items-center justify-between max-w-7xl mx-auto">
-      <div class="flex items-center gap-3">
-        <h1 class="text-xl font-bold">管理后台</h1>
-      </div>
+  <header class="nautical-admin-header p-3 sm:p-4">
+    <div class="flex items-center justify-between max-w-7xl mx-auto gap-3">
+      <NuxtLink to="/admin" class="brand-lockup" aria-label="管理后台首页">
+        <NauticalMark class="brand-mark" />
+        <span class="brand-words">
+          <span class="brand-name">
+            {{ siteShortTitle }}<span class="brand-star">✦</span>
+          </span>
+          <span class="brand-latin">CAPTAIN'S ROOM · 管理后台</span>
+        </span>
+      </NuxtLink>
 
-      <div class="flex items-center gap-4">
-        <span class="text-muted">{{ username }}</span>
+      <div class="flex items-center gap-3">
+        <span
+          class="hidden sm:inline font-title text-xs tracking-[0.14em] text-muted"
+        >
+          {{ username }}
+        </span>
         <UButton
           color="neutral"
-          variant="soft"
+          variant="outline"
           icon="i-lucide-log-out"
           @click="handleLogout"
         >

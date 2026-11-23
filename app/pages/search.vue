@@ -546,23 +546,23 @@ watch(
     <template v-else>
       <UCard v-if="errorInfo && searchKeyword" class="text-center" role="alert">
         <div
-          class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3"
+          class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 ring-1"
           :class="
             errorInfo.type === 'rate-limit' || errorInfo.type === 'param'
-              ? 'bg-yellow-900/50 text-yellow-400'
-              : 'bg-red-900/50 text-red-400'
+              ? 'bg-warning/10 text-warning ring-warning/30'
+              : 'bg-error/10 text-error ring-error/30'
           "
           aria-hidden="true"
         >
           <AlertTriangle class="w-7 h-7" />
         </div>
-        <h3 class="text-lg font-medium text-white mb-1">
+        <h3 class="text-lg font-medium text-highlighted mb-1">
           {{ errorInfo.title }}
         </h3>
         <p class="text-sm text-muted">{{ errorInfo.message }}</p>
         <button
           v-if="errorInfo.canRetry"
-          class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors"
+          class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/85 text-inverted rounded-sm transition-colors"
           @click="handleRetry"
         >
           <RotateCcw class="w-4 h-4" />
@@ -875,7 +875,7 @@ watch(
         <p class="text-muted text-sm">{{ funnyText }}</p>
       </div>
       <div v-else-if="treeModalError" class="text-center py-8">
-        <p class="text-red-400 text-sm">{{ treeModalError }}</p>
+        <p class="text-error text-sm">{{ treeModalError }}</p>
       </div>
       <pre
         v-else

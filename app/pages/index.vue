@@ -25,7 +25,7 @@ const sectionOverflowing = ref(true);
 
 // 首页宫格卡片统一使用 UCard，保持与原 .card 一致的观感
 const gridCardUi = {
-  root: "rounded-xl overflow-visible",
+  root: "nautical-card--rail overflow-visible",
   body: "flex flex-col px-2 sm:px-2 lg:px-3 py-4 sm:py-4",
 };
 
@@ -277,29 +277,28 @@ const goToBangumiSearch = async (item: BangumiItem) => {
 </script>
 
 <template>
-  <header class="text-center mb-6">
-    <div class="mb-6">
-      <div class="max-md:hidden font-bold text-2xl md:text-3xl">
-        找网盘资源，<span class="slogan">{{ siteShortTitle }}</span
-        >帮你搞定
-      </div>
-      <h1 class="text-4xl font-bold md:hidden">
-        <span class="slogan">{{ siteShortTitle }}</span>
-      </h1>
-    </div>
+  <header class="nautical-hero mb-2">
+    <p class="hero-eyebrow">A CHART FOR MUSIC &amp; DISCOVERY</p>
+    <h1 class="hero-title">
+      找网盘资源，<span class="hero-brand">{{ siteShortTitle }}</span
+      >帮你搞定
+    </h1>
+    <p class="hero-subtitle">
+      沿着经纬线，打捞音乐与网盘里的每一份宝藏。
+    </p>
     <SearchBarBig ref="searchBarRef" />
-    <div class="text-sm text-muted justify-center gap-4 hidden md:flex">
+    <div class="hero-badges hidden md:flex">
       <span class="flex items-center"
-        ><CircleCheck class="w-4 h-4 mr-1 text-primary" />百万网盘资源</span
+        ><CircleCheck class="w-4 h-4 mr-1" />百万网盘资源</span
       >
       <span class="flex items-center"
-        ><CircleCheck class="w-4 h-4 mr-1 text-primary" />链接有效性检测</span
+        ><CircleCheck class="w-4 h-4 mr-1" />链接有效性检测</span
       >
       <span class="flex items-center"
-        ><CircleCheck class="w-4 h-4 mr-1 text-primary" />真免费无广告</span
+        ><CircleCheck class="w-4 h-4 mr-1" />真免费无广告</span
       >
     </div>
-    <div class="text-sm text-muted md:hidden">
+    <div class="hero-subtitle md:hidden !mt-4">
       打开浏览器菜单，点击加入书签不迷路
     </div>
   </header>
@@ -380,7 +379,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
             variant="outline"
             size="lg"
             :ui="{
-              base: 'rounded-xl ring-default',
+              base: 'ring-default',
             }"
             @click="handleHotwordClick(hotword)"
           >
@@ -405,7 +404,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
             variant="outline"
             size="lg"
             :ui="{
-              base: 'rounded-xl ring-default',
+              base: 'ring-default',
             }"
             @click="searchBarRef?.handleSearch(keyword)"
           >
@@ -672,7 +671,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
             v-for="item in doubanList"
             :key="item.vod_id"
             :ui="{
-              root: 'relative border border-muted ring ring-default transition-all hover:ring-primary-500',
+              root: 'nautical-card nautical-card--poster relative transition-all hover:ring-primary/40',
               body: 'p-0 sm:p-0',
             }"
             @click="goToResourceSearch(item)"
@@ -789,7 +788,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
             v-for="item in bangumiList"
             :key="item.id"
             :ui="{
-              root: 'relative border border-muted ring ring-default transition-all hover:ring-primary-500',
+              root: 'nautical-card nautical-card--poster relative transition-all hover:ring-primary/40',
               body: 'p-0 sm:p-0',
             }"
             @click="goToBangumiSearch(item)"
@@ -862,12 +861,6 @@ const goToBangumiSearch = async (item: BangumiItem) => {
     hsla(0deg, 0%, 100%, 0.3) 80%,
     hsla(0deg, 0%, 100%, 0)
   );
-}
-
-.slogan {
-  background: url(/img/title_bg.webp) no-repeat right 95%;
-  background-size: 100%;
-  padding-bottom: 5px;
 }
 
 .item {

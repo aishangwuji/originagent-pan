@@ -165,7 +165,7 @@ const openFeedbackModal = () => {
               title="复制提取码"
               @click="copyPwd"
             >
-              <Check v-if="copiedCode" class="size-4 text-green-500" />
+              <Check v-if="copiedCode" class="size-4 text-success" />
               <Copy v-else class="size-4" />
             </UButton>
           </div>

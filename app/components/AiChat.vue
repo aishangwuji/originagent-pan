@@ -416,12 +416,12 @@ onUnmounted(() => {
     class="flex flex-col items-center justify-center h-[50vh] px-4 text-center"
   >
     <div
-      class="size-16 bg-yellow-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4"
+      class="size-16 bg-warning/12 rounded-2xl flex items-center justify-center mx-auto mb-4"
     >
-      <Sparkles class="size-8 text-yellow-400" />
+      <Sparkles class="size-8 text-warning" />
     </div>
     <h2 class="text-lg font-medium mb-2">不支持在 iframe 中使用 AI 搜索</h2>
-    <p class="text-sm text-gray-500 max-w-md mx-auto mb-6">
+    <p class="text-sm text-muted max-w-md mx-auto mb-6">
       为了更好的体验，请在独立窗口中使用 AI 搜索功能。
     </p>
     <button
@@ -578,12 +578,12 @@ onUnmounted(() => {
       <!-- 错误提示 -->
       <div v-if="chatError" class="max-w-3xl mx-auto mt-4 flex gap-3 flex-row">
         <div
-          class="size-8 rounded-lg flex items-center justify-center shrink-0 bg-red-500/15"
+          class="size-8 rounded-lg flex items-center justify-center shrink-0 bg-error/10"
         >
-          <Sparkles class="size-4 text-red-400" />
+          <Sparkles class="size-4 text-error" />
         </div>
         <div
-          class="bg-red-900/40 text-red-300 px-4 py-2.5 rounded-2xl rounded-tl-md text-sm"
+          class="bg-error/10 text-error px-4 py-2.5 rounded-2xl rounded-tl-md text-sm"
         >
           {{ chatError }}
         </div>

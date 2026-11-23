@@ -102,7 +102,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex items-center relative flex-1 min-w-0">
+  <div class="nautical-compact-search flex items-center relative flex-1 min-w-0">
     <UInput
       ref="inputRef"
       v-model="searchQuery"
@@ -111,6 +111,7 @@ defineExpose({
       :placeholder="placeholder"
       class="w-full"
       size="md"
+      variant="none"
       :ui="{
         base: 'md:pe-15 text-sm',
         root: 'w-full',

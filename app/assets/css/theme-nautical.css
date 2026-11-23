@@ -331,7 +331,7 @@ samp {
     40px 40px,
     200px 200px,
     200px 200px;
-  opacity: 0.7;
+  opacity: 0.52;
 }
 
 .nautical-noise {
@@ -340,28 +340,17 @@ samp {
   background-image: url("/textures/noise.png");
   background-size: 128px 128px;
   background-repeat: repeat;
-  opacity: 0.42;
+  opacity: 0.3;
 }
 
 .nautical-compass {
   position: absolute;
-  top: -110px;
-  right: -90px;
-  width: 400px;
-  height: 400px;
+  top: -130px;
+  right: -110px;
+  width: 340px;
+  height: 340px;
   color: var(--sea-blue);
-  opacity: 0.09;
-}
-
-.nautical-compass--low {
-  top: auto;
-  right: auto;
-  bottom: -140px;
-  left: -110px;
-  width: 320px;
-  height: 320px;
-  color: var(--vermilion);
-  opacity: 0.05;
+  opacity: 0.045;
 }
 
 /* ---------------------------------------------------------------------------
@@ -475,6 +464,13 @@ samp {
   margin-left: 1px;
 }
 
+.brand-star {
+  color: var(--gold);
+  font-size: 0.62em;
+  vertical-align: super;
+  margin-left: 1px;
+}
+
 .brand-latin {
   font-family: var(--font-title);
   font-size: 8px;
@@ -525,9 +521,10 @@ samp {
 
 .hero-title {
   margin: 0 auto;
-  max-width: 26ch;
+  max-width: 36ch;
+  text-wrap: balance;
   font-family: var(--font-display);
-  font-size: clamp(1.9rem, 4.6vw, 3.25rem);
+  font-size: clamp(1.85rem, 4vw, 3rem);
   font-weight: 800;
   line-height: 1.22;
   letter-spacing: 0.02em;
@@ -590,7 +587,7 @@ samp {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 42rem;
+  max-width: 44rem;
   margin: 0 auto 1.5rem;
   padding: 1rem 1.35rem 1.05rem;
   background: var(--parchment-light);
@@ -869,6 +866,67 @@ input,
 textarea,
 select {
   font-family: var(--font-body);
+}
+
+/* 兼容旧工具类：把 zinc 灰阶拉回暖墨，避免后台出现冷灰 */
+.text-color-100,
+.text-color-200 {
+  color: var(--ink) !important;
+}
+
+.text-color-300,
+.text-color-400 {
+  color: var(--ink-soft) !important;
+}
+
+.text-color-500 {
+  color: var(--ink-faded) !important;
+}
+
+.border-color-100,
+.border-color-200 {
+  border-color: var(--ui-border-muted) !important;
+}
+
+.border-color-300,
+.border-color-400,
+.border-color-500 {
+  border-color: var(--ui-border) !important;
+}
+
+.bg-color-100,
+.bg-color-200 {
+  background-color: var(--parchment-light) !important;
+}
+
+.bg-color-300,
+.bg-color-400 {
+  background-color: var(--parchment-dark) !important;
+}
+
+.bg-color-500,
+.bg-color-600 {
+  background-color: var(--parchment-aged) !important;
+}
+
+.bg-color-700 {
+  background-color: var(--parchment) !important;
+}
+
+.bg-color-800 {
+  background-color: var(--parchment-light) !important;
+}
+
+.bg-color-900 {
+  background-color: var(--parchment-dark) !important;
+}
+
+/* 搜索联想浮层：直角羊皮纸 */
+.suggestions-container {
+  border-radius: 2px !important;
+  border-color: var(--ink-faded) !important;
+  background: var(--parchment-light) !important;
+  box-shadow: var(--shadow-card);
 }
 
 /* 选中态 tab 下划线加粗 */

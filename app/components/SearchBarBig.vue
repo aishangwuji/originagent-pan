@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
 import { useMusicStore, storeToRefs } from "~/stores/music";
-import { Search, X, Music, FolderOpen, Sparkles } from "@lucide/vue";
+import {
+  Search,
+  X,
+  Music,
+  FolderOpen,
+  Sparkles,
+  Compass,
+} from "@lucide/vue";
 import SearchSuggestions from "./SearchSuggestions.vue";
 import { useMounted } from "@vueuse/core";
 
@@ -110,6 +117,17 @@ const placeholderText = computed(() => {
   return "";
 });
 
+const searchTypes: {
+  type: "resource" | "music" | "ai";
+  tab: string;
+  icon: typeof FolderOpen;
+  title: string;
+}[] = [
+  { type: "resource", tab: "搜资源", icon: FolderOpen, title: "搜索网盘资源" },
+  { type: "music", tab: "搜音乐", icon: Music, title: "搜索音乐" },
+  { type: "ai", tab: "AI 搜索", icon: Sparkles, title: "AI 搜索" },
+];
+
 onActivated(() => {
   searchQuery.value = "";
 });
@@ -120,122 +138,85 @@ defineExpose({
 </script>
 
 <template>
-  <div class="w-full max-w-160 mx-auto mb-6">
+  <div class="nautical-search w-full max-w-[44rem] mx-auto">
     <div
-      class="relative rounded-2xl border bg-muted/50 transition-all duration-300 px-4 py-3"
-      :class="
-        isInputFocused
-          ? 'border-primary-500 ring-1 ring-primary-500 shadow-lg shadow-primary-500/20'
-          : 'border-muted'
-      "
+      class="nautical-search-card"
+      :class="{ 'is-focused': isInputFocused }"
       @click.stop="getNativeInput()?.focus()"
     >
-      <UInput
-        ref="searchInput"
-        v-model="searchQuery"
-        :maxlength="MAX_KEYWORD_LENGTH"
-        type="text"
-        :placeholder="placeholderText"
-        variant="none"
-        size="xl"
-        autofocus
-        :ui="{
-          root: 'mt-1 w-full',
-          base: 'placeholder:text-dimmed text-lg p-0 rounded-none',
-        }"
-        @keydown="handleKeydown"
-        @focus="
-          () => {
-            isInputFocused = true;
-            showSuggestions = true;
-          }
-        "
-        @blur="
-          () => {
-            isInputFocused = false;
-            showSuggestions = false;
-          }
-        "
-        aria-label="搜索"
-      />
+      <div class="search-tabs" role="group" aria-label="搜索类型">
+        <button
+          v-for="item in searchTypes"
+          :key="item.type"
+          type="button"
+          class="search-tab"
+          :class="{ active: searchType === item.type }"
+          :aria-pressed="searchType === item.type"
+          @click.stop="searchType = item.type"
+        >
+          <component :is="item.icon" class="size-3.5" />
+          <span>{{ item.tab }}</span>
+        </button>
+      </div>
 
-      <div class="mt-8 flex items-center justify-center">
-        <div class="flex flex-1 items-center gap-1.5">
-          <ClientOnly>
-            <UTooltip
-              ignoreNonKeyboardFocus
-              v-for="item in [
-                {
-                  type: 'resource',
-                  icon: FolderOpen,
-                  title: '搜索资源',
-                },
-                {
-                  type: 'music',
-                  icon: Music,
-                  title: '搜索音乐',
-                },
-                {
-                  type: 'ai',
-                  icon: Sparkles,
-                  title: 'AI 搜索',
-                },
-              ]"
-              :key="item.type"
-              :text="item.title"
-            >
-              <UButton
-                color="neutral"
-                variant="soft"
-                :ui="{ base: 'rounded-full' }"
-                square
-                size="lg"
-                :active="searchType === item.type"
-                active-color="primary"
-                active-variant="solid"
-                :aria-label="item.title"
-                @click="searchType = item.type"
-              >
-                <component :is="item.icon" class="size-5" />
-              </UButton>
-            </UTooltip>
-            <template #fallback>
-              <USkeleton
-                v-for="n in 3"
-                :key="n"
-                class="size-9 rounded-full bg-accented"
-              />
-            </template>
-          </ClientOnly>
-        </div>
+      <div class="search-line">
+        <Search class="search-line-icon size-4" aria-hidden="true" />
+        <UInput
+          ref="searchInput"
+          v-model="searchQuery"
+          :maxlength="MAX_KEYWORD_LENGTH"
+          type="text"
+          :placeholder="placeholderText"
+          variant="none"
+          size="xl"
+          autofocus
+          :ui="{
+            root: 'flex-1 w-full',
+            base: 'placeholder:text-dimmed text-lg p-0 rounded-none',
+          }"
+          @keydown="handleKeydown"
+          @focus="
+            () => {
+              isInputFocused = true;
+              showSuggestions = true;
+            }
+          "
+          @blur="
+            () => {
+              isInputFocused = false;
+              showSuggestions = false;
+            }
+          "
+          aria-label="搜索"
+        />
 
-        <div class="flex items-center gap-2 shrink-0">
-          <UButton
-            v-if="searchQuery"
-            color="neutral"
-            variant="ghost"
-            square
-            size="lg"
-            :ui="{ base: 'rounded-full' }"
-            aria-label="清除"
-            @click="clearInput"
-          >
-            <X class="size-5" />
-          </UButton>
-          <UButton
-            color="primary"
-            variant="solid"
-            square
-            size="lg"
-            :ui="{
-              base: 'rounded-full shadow-md shadow-primary-500/30 cursor-pointer',
-            }"
-            aria-label="搜索"
-            @click.stop="handleSearch()"
-          >
-            <Search class="size-5" />
-          </UButton>
-        </div>
+        <UButton
+          v-if="searchQuery"
+          color="neutral"
+          variant="ghost"
+          square
+          size="sm"
+          aria-label="清除"
+          @click.stop="clearInput"
+        >
+          <X class="size-4" />
+        </UButton>
+      </div>
+
+      <div class="search-foot">
+        <span class="search-hint">
+          <Compass class="size-3" aria-hidden="true" />
+          回车起航 · 最多 {{ MAX_KEYWORD_LENGTH }} 字
+        </span>
+        <button
+          type="button"
+          class="search-submit"
+          aria-label="搜索"
+          @click.stop="handleSearch()"
+        >
+          <Search class="size-3.5" aria-hidden="true" />
+          起航搜索
+        </button>
       </div>
 
       <SearchSuggestions

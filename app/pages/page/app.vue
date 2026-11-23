@@ -250,7 +250,7 @@ useHead({
             class="mt-5 text-[2.1rem] leading-[1.12] font-black tracking-tight text-highlighted sm:text-5xl lg:text-[3.4rem]"
           >
             公开网盘<span
-              class="bg-linear-to-r from-green-700 via-primary-600 to-teal-600 bg-clip-text text-transparent dark:from-primary-400 dark:via-emerald-400 dark:to-teal-400"
+              class="bg-linear-to-r from-primary-700 via-primary-500 to-secondary bg-clip-text text-transparent"
               >搜索引擎</span
             >
           </h1>
@@ -573,7 +573,7 @@ useHead({
     <!-- ================= 7. 底部 CTA ================= -->
     <section class="mt-20">
       <div
-        class="relative overflow-hidden rounded-3xl border border-primary/20 bg-linear-to-br from-primary-500/12 via-primary-500/5 to-emerald-400/10 px-6 py-12 text-center sm:px-12 sm:py-14"
+        class="relative overflow-hidden rounded-sm border border-primary/25 bg-linear-to-br from-primary/10 via-transparent to-secondary/10 px-6 py-12 text-center sm:px-12 sm:py-14"
       >
         <div
           class="pointer-events-none absolute -top-24 left-1/2 size-105 -translate-x-1/2 rounded-full bg-primary/20 blur-[100px]"

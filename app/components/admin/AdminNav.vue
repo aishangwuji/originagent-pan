@@ -667,7 +667,7 @@ watch(isDesktop, async () => {
 
 <template>
   <nav
-    class="bg-default backdrop-blur-md border-b border-default sticky top-0 z-40"
+    class="nautical-admin-nav bg-default backdrop-blur-md border-b border-default sticky top-0 z-40"
   >
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="flex items-center h-14 gap-2">

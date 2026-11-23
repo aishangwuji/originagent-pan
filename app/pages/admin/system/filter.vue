@@ -110,9 +110,9 @@ const saveAdFilterConfig = async () => {
     <UCard>
       <div class="flex items-center gap-3 mb-6">
         <div
-          class="w-10 h-10 shrink-0 bg-emerald-600 rounded-lg flex items-center justify-center"
+          class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
         >
-          <Filter class="w-5 h-5 text-white" />
+          <Filter class="w-5 h-5 text-primary" />
         </div>
         <div>
           <h3 class="font-medium">搜索结果过滤词</h3>
@@ -160,7 +160,7 @@ const saveAdFilterConfig = async () => {
         <div
           class="w-10 h-10 shrink-0 bg-purple-600 rounded-lg flex items-center justify-center"
         >
-          <ShieldAlert class="w-5 h-5 text-white" />
+          <ShieldAlert class="w-5 h-5 text-primary" />
         </div>
         <div>
           <h3 class="font-medium">转存广告过滤</h3>

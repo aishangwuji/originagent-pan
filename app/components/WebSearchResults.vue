@@ -276,7 +276,7 @@ defineExpose({ results, searching, error });
       v-else-if="error && filteredResults.length === 0"
       class="text-center"
     >
-      <p class="text-red-400 text-sm">{{ error }}</p>
+      <p class="text-error text-sm">{{ error }}</p>
     </UCard>
   </template>
   <template v-else>

@@ -179,7 +179,7 @@ const handleCopyUrl = async () => {
       </div>
       <!-- 错误 -->
       <div v-else-if="error" class="text-center py-8">
-        <p class="text-red-400 text-sm">{{ error }}</p>
+        <p class="text-error text-sm">{{ error }}</p>
       </div>
       <!-- 结果 -->
       <div v-else-if="url" class="space-y-4">
@@ -290,7 +290,7 @@ const handleCopyUrl = async () => {
     </div>
     <!-- 错误 -->
     <div v-else-if="error" class="text-center py-8">
-      <p class="text-red-400 text-sm">{{ error }}</p>
+      <p class="text-error text-sm">{{ error }}</p>
     </div>
     <!-- 结果 -->
     <div v-else-if="url" class="space-y-4">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Home, LoaderCircle } from "@lucide/vue";
+import { ArrowLeft, LoaderCircle } from "@lucide/vue";
 import SearchBar from "~/components/SearchBar.vue";
 import type { NavigationMenuItem } from "@nuxt/ui";
 import { isMobileOrTablet } from "@/utils";
@@ -95,6 +95,8 @@ const isMobile = isMobileOrTablet();
 </script>
 
 <template>
+  <NauticalBackdrop />
+
   <UHeader
     :style="{ '--ui-container': 'var(--container-4xl)' }"
     :ui="{
@@ -113,21 +115,15 @@ const isMobile = isMobileOrTablet();
     }"
   >
     <template #left>
-      <UTooltip ignoreNonKeyboardFocus text="首页">
-        <UButton
-          to="/"
-          color="neutral"
-          variant="ghost"
-          square
-          aria-label="首页"
-          :active="route.path === '/'"
-          active-color="primary"
-          active-class="bg-elevated"
-          class="hover:bg-elevated"
-        >
-          <Home class="size-5" />
-        </UButton>
-      </UTooltip>
+      <NuxtLink to="/" class="brand-lockup me-1" aria-label="返回首页">
+        <NauticalMark class="brand-mark" />
+        <span class="brand-words">
+          <span class="brand-name">
+            {{ siteShortTitle }}<span class="brand-star">✦</span>
+          </span>
+          <span class="brand-latin">CHART OF SOUND</span>
+        </span>
+      </NuxtLink>
       <ClientOnly>
         <UTooltip ignoreNonKeyboardFocus :disabled="disableBack" text="返回">
           <UButton
@@ -205,7 +201,7 @@ const isMobile = isMobileOrTablet();
   </UHeader>
 
   <UMain
-    class="flex-1 pt-6"
+    class="nautical-content flex-1 pt-6"
     :ui="{
       base: 'min-h-0',
     }"
@@ -227,6 +223,10 @@ const isMobile = isMobileOrTablet();
       center: 'flex-col',
     }"
   >
+    <div class="ornament-rule w-full mb-2" aria-hidden="true">
+      <span class="ornament-star">✦</span>
+    </div>
+    <p class="footer-motto mb-2">A CHART FOR MUSIC &amp; DISCOVERY</p>
     <p>&copy; 2015-{{ year }} {{ siteShortTitle }} - 公开网盘资源搜索引擎</p>
 
     <div class="flex items-center justify-center gap-x-2 flex-wrap mt-2">

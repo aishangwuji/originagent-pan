@@ -135,7 +135,7 @@ onUnmounted(destroyWidget);
           ref="containerRef"
           class="flex min-h-24 items-center justify-center"
         ></div>
-        <p v-if="captchaState.error" class="text-center text-sm text-red-500">
+        <p v-if="captchaState.error" class="text-center text-sm text-error">
           {{ captchaState.error }}
         </p>
       </div>

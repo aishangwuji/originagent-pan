@@ -184,9 +184,9 @@ onMounted(async () => {
       <div>
         <div class="flex items-center gap-3 mb-6">
           <div
-            class="w-10 h-10 shrink-0 bg-green-600 rounded-lg flex items-center justify-center"
+            class="w-10 h-10 shrink-0 bg-primary/10 rounded-sm flex items-center justify-center"
           >
-            <MessageSquare class="w-5 h-5 text-white" />
+            <MessageSquare class="w-5 h-5 text-primary" />
           </div>
           <div>
             <h3 class="font-medium">基础配置</h3>

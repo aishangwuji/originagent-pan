@@ -37,7 +37,7 @@ const rememberChecked = useStorage<boolean>("remember-me", false);
 const rememberedUsername = useStorage<string>("remembered-account", "");
 
 const inputUi = {
-  base: "h-16 rounded-2xl bg-transparent hover:bg-transparent focus:bg-transparent border border-transparent focus:border-white/15 focus-visible:outline-0 md:text-lg px-6 placeholder:text-white/70",
+  base: "h-12 w-full rounded-none border border-[var(--ink-light)] bg-transparent px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-light)] hover:border-[var(--ink-faded)] focus:border-[var(--vermilion)] focus:ring-0 focus-visible:outline-0",
 };
 
 const fields = computed<AuthFormField[]>(() => [
@@ -48,7 +48,7 @@ const fields = computed<AuthFormField[]>(() => [
     placeholder: "请输入用户名",
     autocomplete: "username",
     // required: true,
-    variant: "soft",
+    variant: "outline",
     defaultValue: rememberedUsername.value,
     ui: inputUi,
   },
@@ -59,7 +59,7 @@ const fields = computed<AuthFormField[]>(() => [
     placeholder: "请输入密码",
     autocomplete: "password",
     // required: true,
-    variant: "soft",
+    variant: "outline",
     ui: inputUi,
   },
   {
@@ -69,7 +69,7 @@ const fields = computed<AuthFormField[]>(() => [
     color: "primary",
     defaultValue: rememberChecked.value,
     ui: {
-      base: "ring-white/15",
+      base: "ring-[var(--ink-light)]",
     },
   },
 ]);
@@ -132,61 +132,51 @@ const handleSubmit = async (
 
 <template>
   <div
-    class="dark bg-black"
+    class="nautical-auth-page"
     :class="{
       'auth-page-ready': isMounted,
     }"
   >
-    <AdminAmbientCanvas class="max-md:opacity-50" />
-    <div class="min-h-screen w-full flex items-center justify-end p-4">
-      <div class="w-full sm:max-w-md auth-reveal data-reveal-order3 xl:mr-30">
-        <UAuthForm
-          :fields="fields"
-          :validate="validate"
-          :validateOn="['change', 'input']"
-          :loading="loading"
-          :submit="{
-            label: '登录',
-            size: 'xl',
-            color: 'neutral',
-            ui: {
-              base: 'mt-3 h-16 rounded-2xl auth-reveal data-reveal-order7',
-            },
-          }"
-          :ui="{
-            header: 'flex-row gap-4 text-left mb-10',
-            input:
-              'mt-1 bg-inverted/6 hover:bg-inverted/10 focus:bg-inverted/10 rounded-2xl',
-            password:
-              'mt-1 bg-inverted/6 hover:bg-inverted/10 focus:bg-inverted/10 rounded-2xl',
-            body: 'auth-reveal data-reveal-order5',
-            footer: 'text-white/70 auth-reveal data-reveal-order7',
-            checkbox: 'items-center',
-          }"
-          @submit="handleSubmit"
-        >
-          <template #header>
-            <div class="flex justify-center items-center size-22.5">
-              <img class="h-full w-full" src="/img/logo.png" />
-            </div>
+    <NauticalBackdrop />
 
-            <div class="flex flex-col justify-between">
-              <div
-                class="text-pretty font-semibold text-highlighted text-5xl items-start"
-              >
-                {{ siteShortTitle }}
-              </div>
-              <div class="mt-auto text-xl text-pretty text-muted">管理后台</div>
-            </div>
-          </template>
-
-          <template #validation>
-            <UAlert v-if="error" color="error" variant="soft" :title="error" />
-          </template>
-
-          <template #footer>还没有账号？请联系超级管理员</template>
-        </UAuthForm>
+    <div class="nautical-auth-card auth-reveal data-reveal-order3">
+      <div class="auth-brand">
+        <NauticalMark class="brand-mark" />
+        <div class="auth-title">
+          {{ siteShortTitle }}<span class="brand-star">✦</span>
+        </div>
+        <p class="auth-subtitle">CAPTAIN'S ROOM · 管理后台</p>
+        <div class="ornament-rule w-full mt-1" aria-hidden="true">
+          <span class="ornament-star">✦</span>
+        </div>
       </div>
+
+      <UAuthForm
+        :fields="fields"
+        :validate="validate"
+        :validateOn="['change', 'input']"
+        :loading="loading"
+        :submit="{
+          label: '登 录',
+          size: 'xl',
+          color: 'primary',
+          ui: {
+            base: 'mt-3 h-12 w-full rounded-none font-title tracking-[0.22em] auth-reveal data-reveal-order7',
+          },
+        }"
+        :ui="{
+          body: 'space-y-4 auth-reveal data-reveal-order5',
+          footer: 'text-[var(--ink-faded)] text-xs auth-reveal data-reveal-order7',
+          checkbox: 'items-center',
+        }"
+        @submit="handleSubmit"
+      >
+        <template #validation>
+          <UAlert v-if="error" color="error" variant="soft" :title="error" />
+        </template>
+
+        <template #footer>还没有账号？请联系超级管理员</template>
+      </UAuthForm>
     </div>
   </div>
 </template>

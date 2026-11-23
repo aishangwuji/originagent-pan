@@ -146,9 +146,6 @@ export function useThemeConfig() {
     if (colorMode.preference !== "light") {
       colorMode.preference = "light";
     }
-    if (colorMode.value !== "light") {
-      colorMode.value = "light";
-    }
 
     if (!isColorModeWatched) {
       isColorModeWatched = true;
