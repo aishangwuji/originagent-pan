@@ -217,7 +217,7 @@ useHead({
           class="absolute -top-24 left-1/2 size-130 -translate-x-1/2 rounded-full bg-primary/18 blur-[110px] dark:bg-primary/15"
         />
         <div
-          class="absolute -top-10 right-0 size-75 rounded-full bg-emerald-400/15 blur-[90px] dark:bg-emerald-400/10"
+          class="absolute -top-10 right-0 size-75 rounded-full bg-secondary/15 blur-[90px]"
         />
       </div>
 
@@ -469,7 +469,7 @@ useHead({
               v-for="n in 5"
               :key="n"
               viewBox="0 0 24 24"
-              class="size-4 text-amber-400"
+              class="size-4 text-[var(--gold)]"
             >
               <path
                 :d="STAR_PATH"
@@ -517,8 +517,8 @@ useHead({
                 class="size-3.5"
                 :class="
                   n <= item.rating
-                    ? 'text-amber-400'
-                    : 'text-zinc-300 dark:text-zinc-600'
+                    ? 'text-[var(--gold)]'
+                    : 'text-[var(--ink-light)]'
                 "
               >
                 <path
@@ -618,7 +618,7 @@ useHead({
 .hero-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
-    rgb(34 197 94 / 0.22) 1px,
+    rgb(184 65 44 / 0.18) 1px,
     transparent 0
   );
   background-size: 22px 22px;

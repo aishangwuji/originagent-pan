@@ -564,7 +564,7 @@ samp {
 }
 
 .hero-badges {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -577,6 +577,12 @@ samp {
 
 .hero-badges svg {
   color: var(--vermilion);
+}
+
+@media (min-width: 768px) {
+  .hero-badges {
+    display: flex;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -861,13 +867,6 @@ a:not(.nautical-btn):hover {
   color: var(--vermilion);
 }
 
-/* 表单控件统一衬线/直角 */
-input,
-textarea,
-select {
-  font-family: var(--font-body);
-}
-
 /* 兼容旧工具类：把 zinc 灰阶拉回暖墨，避免后台出现冷灰 */
 .text-color-100,
 .text-color-200 {
@@ -929,6 +928,13 @@ select {
   box-shadow: var(--shadow-card);
 }
 
+/* 浮层（Popover / Dropdown / Select / Tooltip）必须压过内容层：
+   #__nuxt 与 .nautical-content 建立了 z-index 栈，Reka 的 popper 包装层
+   默认 z-index:auto，会被搜索卡等局部 z-index 元素盖住。 */
+[data-reka-popper-content-wrapper] {
+  z-index: 1000 !important;
+}
+
 /* 选中态 tab 下划线加粗 */
 [data-slot="trigger"][data-state="active"] {
   text-underline-offset: 5px;
@@ -986,6 +992,14 @@ select {
 .nautical-admin-nav button {
   font-family: var(--font-title);
   letter-spacing: 0.03em;
+}
+
+/* 导航内的下拉/抽屉保持直角，不被 rounded-lg/xl 工具类拉圆 */
+.nautical-admin-nav .rounded-lg,
+.nautical-admin-nav .rounded-xl,
+.nautical-admin-nav .rounded-2xl,
+.nautical-admin-nav .rounded-b-2xl {
+  border-radius: 2px;
 }
 
 .admin-page-title {

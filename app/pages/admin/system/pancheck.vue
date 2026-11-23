@@ -167,20 +167,20 @@ const removePancheckServer = (index: number) => {
             <UIcon
               v-else-if="!!pancheckHealthResults[i]?.ok"
               name="i-lucide-circle-check"
-              class="size-4 text-green-500"
+              class="size-4 text-success"
               :title="`正常（${pancheckHealthResults[i]?.durationMs}ms）`"
             />
             <UIcon
               v-else-if="!!pancheckHealthResults[i]"
               name="i-lucide-circle-x"
-              class="size-4 text-red-500"
+              class="size-4 text-error"
               :title="`异常：${pancheckHealthResults[i]?.message || pancheckHealthResults[i]?.status}（${pancheckHealthResults[i]?.durationMs}ms）`"
             />
             <span
               v-if="!checkingPancheckHealth && pancheckHealthResults[i]"
               class="text-xs"
               :class="
-                pancheckHealthResults[i].ok ? 'text-green-500' : 'text-red-500'
+                pancheckHealthResults[i].ok ? 'text-success' : 'text-error'
               "
             >
               {{

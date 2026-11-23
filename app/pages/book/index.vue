@@ -359,8 +359,8 @@ useSeoMeta({
         class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 text-inverted"
         :class="
           errorInfo.type === 'rate-limit' || errorInfo.type === 'param'
-            ? 'bg-yellow-500'
-            : 'bg-red-500'
+            ? 'bg-warning'
+            : 'bg-error'
         "
         aria-hidden="true"
       >
@@ -369,7 +369,7 @@ useSeoMeta({
       <h3 class="text-lg font-medium mb-1">
         {{ errorInfo.title }}
       </h3>
-      <p class="text-sm text-gray-500">{{ errorInfo.message }}</p>
+      <p class="text-sm text-muted">{{ errorInfo.message }}</p>
       <UButton
         v-if="errorInfo.canRetry"
         class="mt-4"
@@ -509,7 +509,7 @@ useSeoMeta({
               <!-- 完结/连载标签 -->
               <div
                 class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
-                :class="book.bookStatus === 1 ? 'bg-green-600' : 'bg-blue-600'"
+                :class="book.bookStatus === 1 ? 'bg-success' : 'bg-info'"
               >
                 {{ book.bookStatus === 1 ? "已完结" : "连载中" }}
               </div>

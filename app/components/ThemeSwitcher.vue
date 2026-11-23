@@ -139,6 +139,7 @@ function selectFontSize(fontSize: FontSizeValue) {
 <style scoped>
 .theme-panel {
   width: 20rem;
+  max-width: calc(100vw - 1.5rem);
   padding: 1rem 1.1rem 1.1rem;
   background: var(--parchment-light);
   color: var(--ink);

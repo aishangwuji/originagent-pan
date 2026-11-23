@@ -306,7 +306,7 @@ const handleClose = () => {
       <div class="flex-1 overflow-y-auto min-h-0">
         <div
           v-if="isLoading"
-          class="flex items-center justify-center py-12 text-gray-500"
+          class="flex items-center justify-center py-12 text-muted"
         >
           <Loader2 class="w-6 h-6 animate-spin mr-2" />
           加载中...
@@ -314,7 +314,7 @@ const handleClose = () => {
 
         <div
           v-else-if="!selectedConfigId"
-          class="flex flex-col items-center justify-center py-12 text-gray-500"
+          class="flex flex-col items-center justify-center py-12 text-muted"
         >
           <HardDrive class="w-10 h-10 mb-2" />
           <p class="text-sm">请选择存储配置</p>
@@ -322,7 +322,7 @@ const handleClose = () => {
 
         <div
           v-else-if="files.length === 0"
-          class="flex flex-col items-center justify-center py-12 text-gray-500"
+          class="flex flex-col items-center justify-center py-12 text-muted"
         >
           <FileText class="w-10 h-10 mb-2" />
           <p class="text-sm">暂无文件</p>
@@ -394,7 +394,7 @@ const handleClose = () => {
               <p class="text-xs truncate" :title="file.name">
                 {{ file.name }}
               </p>
-              <p class="text-[10px] text-gray-500 mt-0.5">
+              <p class="text-[10px] text-muted mt-0.5">
                 {{ formatSize(file.size) }}
               </p>
             </div>

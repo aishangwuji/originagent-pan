@@ -301,7 +301,7 @@ const coverSame = (cover: string) => {
         <div class="flex-1 overflow-y-auto space-y-2 min-h-0">
           <div
             v-if="results.length === 0 && !errorMsg && !isSearching"
-            class="text-center py-8 text-gray-500 text-sm"
+            class="text-center py-8 text-muted text-sm"
           >
             选择平台并输入关键词搜索
           </div>
@@ -459,7 +459,7 @@ const coverSame = (cover: string) => {
               <span>{{ FIELD_LABEL[field] }}</span>
               <span
                 v-if="hasDiff(field)"
-                class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-green-500 text-white shrink-0"
+                class="ml-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-success text-inverted shrink-0"
                 >变</span
               >
             </div>

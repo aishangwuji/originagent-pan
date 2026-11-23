@@ -8,6 +8,7 @@ import type { FormSubmitEvent, AuthFormField, FormError } from "@nuxt/ui";
 import { useStyleTag, useMounted, useStorage } from "@vueuse/core";
 
 const { siteShortTitle } = await useSiteSeo();
+const siteName = computed(() => siteShortTitle || "下歌吧");
 
 useSeoMeta({
   title: `登录管理后台`,
@@ -143,7 +144,7 @@ const handleSubmit = async (
       <div class="auth-brand">
         <NauticalMark class="brand-mark" />
         <div class="auth-title">
-          {{ siteShortTitle }}<span class="brand-star">✦</span>
+          {{ siteName }}<span class="brand-star">✦</span>
         </div>
         <p class="auth-subtitle">CAPTAIN'S ROOM · 管理后台</p>
         <div class="ornament-rule w-full mt-1" aria-hidden="true">

@@ -92,6 +92,9 @@ const [
 
 const hotwords = computed(() => hotwordsData.value?.data || []);
 
+// 站点短标题接口失败时用品牌名兜底，避免卷首出现空标题
+const siteName = computed(() => siteShortTitle || "下歌吧");
+
 const hasHotwords = computed(() => hotwords.value.length > 0);
 const hasHistory = computed(() => musicStore.searchHistory.length > 0);
 
@@ -280,14 +283,14 @@ const goToBangumiSearch = async (item: BangumiItem) => {
   <header class="nautical-hero mb-2">
     <p class="hero-eyebrow">A CHART FOR MUSIC &amp; DISCOVERY</p>
     <h1 class="hero-title">
-      找网盘资源，<span class="hero-brand">{{ siteShortTitle }}</span
+      找网盘资源，<span class="hero-brand">{{ siteName }}</span
       >帮你搞定
     </h1>
     <p class="hero-subtitle">
       沿着经纬线，打捞音乐与网盘里的每一份宝藏。
     </p>
     <SearchBarBig ref="searchBarRef" />
-    <div class="hero-badges hidden md:flex">
+    <div class="hero-badges">
       <span class="flex items-center"
         ><CircleCheck class="w-4 h-4 mr-1" />百万网盘资源</span
       >

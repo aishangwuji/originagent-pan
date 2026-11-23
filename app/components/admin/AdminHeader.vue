@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 const { username, logout } = useAuth();
 const router = useRouter();
 const { siteShortTitle } = await useSiteSeo();
+const siteName = computed(() => siteShortTitle || "下歌吧");
 
 const handleLogout = () => {
   logout();
@@ -19,7 +20,7 @@ const handleLogout = () => {
         <NauticalMark class="brand-mark" />
         <span class="brand-words">
           <span class="brand-name">
-            {{ siteShortTitle }}<span class="brand-star">✦</span>
+            {{ siteName }}<span class="brand-star">✦</span>
           </span>
           <span class="brand-latin">CAPTAIN'S ROOM · 管理后台</span>
         </span>

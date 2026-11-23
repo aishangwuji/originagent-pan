@@ -110,11 +110,12 @@ const handleSuggestionSelect = (word: string) => {
 };
 
 const placeholderText = computed(() => {
-  if (!isMounted.value) return "";
+  // SSR 与移动端首帧也给出可读占位，避免出现空输入框
+  if (!isMounted.value) return "搜你想要的网盘资源";
   if (searchType.value === "music") return "搜你想要的音乐";
   if (searchType.value === "resource") return "搜你想要的网盘资源";
   if (searchType.value === "ai") return "和 AI 聊聊你想找什么...";
-  return "";
+  return "搜你想要的网盘资源";
 });
 
 const searchTypes: {
@@ -169,7 +170,6 @@ defineExpose({
           :placeholder="placeholderText"
           variant="none"
           size="xl"
-          autofocus
           :ui="{
             root: 'flex-1 w-full',
             base: 'placeholder:text-dimmed text-lg p-0 rounded-none',

@@ -207,13 +207,13 @@ defineExpose({ results, searching, error });
             <ClientOnly>
               <div
                 v-if="getCheckStatus(item.url) === 'valid'"
-                class="dark:bg-success-600/60 bg-success-800/80 text-white px-2 py-1 rounded-sm text-sm self-start flex items-center"
+                class="bg-success text-inverted px-2 py-1 rounded-sm text-sm self-start flex items-center"
               >
                 <CheckCircle class="size-4 text-white shrink-0 mr-1" />链接有效
               </div>
               <div
                 v-if="getCheckStatus(item.url) === 'invalid'"
-                class="bg-error-800/90 text-white px-2 py-1 rounded-sm text-sm self-start flex items-center"
+                class="bg-error text-inverted px-2 py-1 rounded-sm text-sm self-start flex items-center"
               >
                 <XCircle class="size-4 text-white shrink-0 mr-1" />可能失效
               </div>

@@ -24,6 +24,9 @@ const [{ icpLicence, siteShortTitle }, { data: layoutData }] =
 
 const route = useRoute();
 
+// 接口尚未返回时用品牌名兜底，避免首帧出现空标题
+const siteName = computed(() => siteShortTitle || "下歌吧");
+
 const menuLinks = computed<PublicLayoutLink[]>(() => {
   const list = layoutData.value?.data?.menuItems;
   return list?.length ? list : [];
@@ -119,7 +122,7 @@ const isMobile = isMobileOrTablet();
         <NauticalMark class="brand-mark" />
         <span class="brand-words">
           <span class="brand-name">
-            {{ siteShortTitle }}<span class="brand-star">✦</span>
+            {{ siteName }}<span class="brand-star">✦</span>
           </span>
           <span class="brand-latin">CHART OF SOUND</span>
         </span>
@@ -227,7 +230,7 @@ const isMobile = isMobileOrTablet();
       <span class="ornament-star">✦</span>
     </div>
     <p class="footer-motto mb-2">A CHART FOR MUSIC &amp; DISCOVERY</p>
-    <p>&copy; 2015-{{ year }} {{ siteShortTitle }} - 公开网盘资源搜索引擎</p>
+    <p>&copy; 2015-{{ year }} {{ siteName }} - 公开网盘资源搜索引擎</p>
 
     <div class="flex items-center justify-center gap-x-2 flex-wrap mt-2">
       <ULink v-for="item in footerLinks" :key="item.to" :to="item.to">

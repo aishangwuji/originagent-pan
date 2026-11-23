@@ -77,20 +77,20 @@ const emit = defineEmits<{
         </div>
         <div
           v-if="item.isSelf"
-          class="bg-linear-to-br from-amber-900 to-orange-500 text-white px-2 py-1 rounded-sm text-sm self-start flex items-center"
+          class="bg-primary text-inverted px-2 py-1 rounded-sm text-sm self-start flex items-center"
         >
           独家精选
         </div>
         <ClientOnly>
           <div
             v-if="checkStatus === 'valid'"
-            class="dark:bg-success-600/60 bg-success-800/80 text-white px-2 py-1 rounded-sm text-sm self-start flex items-center"
+            class="bg-success text-inverted px-2 py-1 rounded-sm text-sm self-start flex items-center"
           >
             <CheckCircle class="size-4 shrink-0 mr-1" />链接有效
           </div>
           <div
             v-else-if="checkStatus === 'invalid'"
-            class="bg-error-800/90 text-white px-2 py-1 rounded-sm text-sm self-start flex items-center"
+            class="bg-error text-inverted px-2 py-1 rounded-sm text-sm self-start flex items-center"
           >
             <XCircle class="size-4 shrink-0 mr-1" />可能失效
           </div>

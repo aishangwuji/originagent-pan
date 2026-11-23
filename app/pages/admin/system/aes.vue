@@ -362,7 +362,7 @@ const saveAesConfig = async () => {
           <div>
             <label class="block text-muted text-sm mb-2">验证码预览</label>
             <div
-              class="rounded-lg border border-default bg-gray-50 dark:bg-gray-900 p-4"
+              class="rounded-sm border border-default bg-[var(--parchment)] p-4"
             >
               <p
                 v-if="!previewReady"
@@ -390,7 +390,7 @@ const saveAesConfig = async () => {
             <label
               v-for="api in apiOptions"
               :key="api.path"
-              class="flex items-start gap-3 rounded-lg border border-default p-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-900"
+              class="flex items-start gap-3 rounded-sm border border-default p-3 cursor-pointer hover:bg-[var(--parchment-dark)]"
             >
               <UCheckbox
                 :model-value="botConfig.protectedApis.includes(api.path)"

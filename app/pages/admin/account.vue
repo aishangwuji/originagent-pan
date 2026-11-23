@@ -617,7 +617,7 @@ const TYPE_ORDER = ["quark", "baidu", "uc", "xunlei", "guangya", "c139"];
             >
               <span class="w-16 shrink-0">Cookie</span>
               <span
-                :class="account.hasCookie ? 'text-green-400' : 'text-red-400'"
+                :class="account.hasCookie ? 'text-success' : 'text-error'"
               >
                 {{ account.hasCookie ? "已配置" : "未配置" }}
               </span>
@@ -629,7 +629,7 @@ const TYPE_ORDER = ["quark", "baidu", "uc", "xunlei", "guangya", "c139"];
               <span class="w-16 shrink-0">Token</span>
               <span
                 :class="
-                  account.hasRefreshToken ? 'text-green-400' : 'text-red-400'
+                  account.hasRefreshToken ? 'text-success' : 'text-error'
                 "
               >
                 {{ account.hasRefreshToken ? "已配置" : "未配置" }}
@@ -890,7 +890,7 @@ const TYPE_ORDER = ["quark", "baidu", "uc", "xunlei", "guangya", "c139"];
           </div>
           <div
             v-else-if="qrStatus === 'confirmed'"
-            class="flex flex-col items-center gap-2 text-green-500"
+            class="flex flex-col items-center gap-2 text-success"
           >
             <span class="i-lucide-check-circle text-5xl" />
             <span class="text-sm">登录成功</span>
@@ -908,8 +908,8 @@ const TYPE_ORDER = ["quark", "baidu", "uc", "xunlei", "guangya", "c139"];
             v-else-if="qrStatus === 'error'"
             class="flex flex-col items-center gap-3 p-4 text-center"
           >
-            <span class="i-lucide-x-circle text-4xl text-red-500" />
-            <span class="text-sm text-red-400">{{
+            <span class="i-lucide-x-circle text-4xl text-error" />
+            <span class="text-sm text-error">{{
               qrErrorMsg || "登录失败"
             }}</span>
           </div>

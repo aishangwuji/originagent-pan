@@ -95,14 +95,14 @@ const handleClose = () => {
     }"
   >
     <template #body>
-      <p class="text-sm text-gray-500 mb-4">
+      <p class="text-sm text-muted mb-4">
         {{ getPanTypeLabel(type) }} · 根目录下的文件夹
       </p>
 
       <!-- 加载中 -->
       <div
         v-if="loading"
-        class="flex items-center justify-center py-12 text-gray-500"
+        class="flex items-center justify-center py-12 text-muted"
       >
         <Loader2 class="w-6 h-6 animate-spin mr-2" />
         加载中...

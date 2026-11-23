@@ -100,8 +100,8 @@ const formatScore = (s: number) => (s ? Number(s).toFixed(1) : "-");
 const statusLabel = (s: number) => (s === 1 ? "已完结" : "连载中");
 const statusClass = (s: number) =>
   s === 1
-    ? "bg-green-600 text-[var(--white)]"
-    : "bg-blue-600 text-[var(--white)]";
+    ? "bg-success text-inverted"
+    : "bg-info text-inverted";
 
 // 分类：把 "女频_古代言情_古色古香" 转为 ["女频","古代言情","古色古香"]
 const categoryChips = computed(() => {
@@ -179,14 +179,14 @@ useSeoMeta({
     <!-- 错误（兜底，大部分错误已在 watch 中转走 Nuxt error 页） -->
     <UCard v-if="showErrorCard" class="mb-6 text-center" role="alert">
       <div
-        class="w-14 h-14 rounded-full bg-red-900/50 text-red-400 flex items-center justify-center mx-auto mb-3"
+        class="w-14 h-14 rounded-full bg-error/10 text-error flex items-center justify-center mx-auto mb-3"
       >
         <AlertTriangle class="w-7 h-7" />
       </div>
-      <h3 class="text-lg font-medium text-white mb-1">加载失败</h3>
+      <h3 class="text-lg font-medium text-highlighted mb-1">加载失败</h3>
       <p class="text-sm text-muted">{{ errorCardMsg }}</p>
       <button
-        class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors"
+        class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/85 text-inverted rounded-sm transition-colors"
         @click="
           showErrorCard = false;
           retryFetch();
@@ -387,7 +387,7 @@ useSeoMeta({
       </div>
       <p class="text-muted mb-4">暂无该小说详情</p>
       <button
-        class="inline-flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors"
+        class="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/85 text-inverted rounded-sm transition-colors"
         @click="navigateTo('/book')"
       >
         <Tag class="w-4 h-4" />

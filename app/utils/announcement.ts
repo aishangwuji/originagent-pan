@@ -32,24 +32,24 @@ interface IconConfig {
 
 /** 公告类型图标与配色映射 */
 const iconConfigMap: Record<AnnouncementIcon, IconConfig> = {
-  INFO: { class: "bg-info-500 text-white", component: Info },
+  INFO: { class: "bg-info text-inverted", component: Info },
   WARN: {
-    class: "bg-orange-500 text-white",
+    class: "bg-warning text-inverted",
     component: AlertTriangle,
   },
   ERROR: {
-    class: "bg-error-500 text-white",
+    class: "bg-error text-inverted",
     component: OctagonX,
   },
   SUCCESS: {
-    class: "bg-success-500 text-white",
+    class: "bg-success text-inverted",
     component: CheckCircle,
   },
 };
 
 /** 未知/默认图标配置 */
 const DEFAULT_ICON_CONFIG: IconConfig = {
-  class: "bg-black text-white",
+  class: "bg-primary text-inverted",
   component: Megaphone,
 };
 
