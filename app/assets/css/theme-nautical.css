@@ -1,0 +1,1102 @@
+/**
+ * 下歌吧 × 北向行者 —「航海图志」主题
+ * ============================================================================
+ * 设计来源：headnorthnow（北向行者）的 navigation 主题
+ *   羊皮纸底 + 深棕墨 + 朱砂红 + 古金 + 海图蓝
+ *   经纬线网格、罗盘玫瑰、双线画框、衬线排版
+ *
+ * 本文件只做一件事：把北向行者的设计令牌映射到 Nuxt UI 的变量体系上，
+ * 让全站既有组件（UHeader / UCard / UButton / UTable / UModal…）自动换肤，
+ * 再叠加少量下歌吧专属的航海装饰（首页卷首、搜索卡、管理台）。
+ *
+ * 约束：不加载任何网络字体（Cinzel / Lora 只保留在回退链上），
+ * 中文回退到系统宋体，英文回退 Georgia / 系统衬线，离线可用。
+ * ============================================================================
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. 设计令牌
+ * ------------------------------------------------------------------------- */
+
+:root,
+html.light,
+html[data-theme="navigation"] {
+  /* 羊皮纸 */
+  --parchment: #f1e6cb;
+  --parchment-light: #f7eed8;
+  --parchment-dark: #e8d9b5;
+  --parchment-aged: #ddc99f;
+
+  /* 墨色 */
+  --ink: #2a1d10;
+  --ink-soft: #4a3623;
+  --ink-faded: #6b5439;
+  --ink-light: #8b7558;
+
+  /* 朱砂 / 古金 / 海图蓝 */
+  --vermilion: #b8412c;
+  --vermilion-dark: #8b2f1f;
+  --gold: #b8860b;
+  --gold-light: #d4a437;
+  --sea-blue: #2c5f7c;
+  --sea-deep: #1a3d52;
+  --sea-foam: #6b9bb5;
+
+  /* 语义状态色 */
+  --status-ok: #2d6a3e;
+  --status-warn: #b8860b;
+  --status-error: #a6402a;
+  --status-info: #2c5f7c;
+
+  /* 纹理 / 阴影 */
+  --grid-line: rgba(42, 29, 16, 0.06);
+  --grid-line-strong: rgba(42, 29, 16, 0.12);
+  --shadow-soft: 0 2px 8px rgba(42, 29, 16, 0.08);
+  --shadow-card: 0 4px 16px rgba(42, 29, 16, 0.12);
+  --shadow-deep: 0 8px 32px rgba(42, 29, 16, 0.18);
+
+  /* 字体：全部本地系统栈 */
+  --font-display:
+    "Cinzel Decorative", "Cinzel", "Songti SC", "Noto Serif CJK SC", "STSong",
+    "SimSun", Georgia, serif;
+  --font-title:
+    "Cinzel", "Songti SC", "Noto Serif CJK SC", "STSong", "SimSun", Georgia,
+    serif;
+  --font-body:
+    "Lora", "Songti SC", "Noto Serif CJK SC", "STSong", "SimSun", Georgia,
+    serif;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Nuxt UI 变量映射
+ * ------------------------------------------------------------------------- */
+
+:root,
+html.light,
+html.dark {
+  color-scheme: light;
+
+  --ui-radius: 0.125rem;
+  --ui-header-height: 3.625rem;
+  --ui-container: 80rem;
+
+  /* 主色：朱砂 */
+  --ui-color-primary-50: #fdf4f0;
+  --ui-color-primary-100: #fae6de;
+  --ui-color-primary-200: #f3cbbc;
+  --ui-color-primary-300: #e9a68e;
+  --ui-color-primary-400: #d0694c;
+  --ui-color-primary-500: #b8412c;
+  --ui-color-primary-600: #9d3222;
+  --ui-color-primary-700: #82281c;
+  --ui-color-primary-800: #6d251d;
+  --ui-color-primary-900: #5b211b;
+  --ui-color-primary-950: #31100c;
+  --ui-primary: #b8412c;
+
+  /* 中性色：暖墨阶 */
+  --ui-color-neutral-50: #faf5e9;
+  --ui-color-neutral-100: #f4ead4;
+  --ui-color-neutral-200: #e8d9b5;
+  --ui-color-neutral-300: #dcc9a2;
+  --ui-color-neutral-400: #b9a17e;
+  --ui-color-neutral-500: #8b7558;
+  --ui-color-neutral-600: #6b5439;
+  --ui-color-neutral-700: #4a3623;
+  --ui-color-neutral-800: #352615;
+  --ui-color-neutral-900: #2a1d10;
+  --ui-color-neutral-950: #1a1108;
+
+  /* 语义色阶 */
+  --ui-color-success-50: #eef7f1;
+  --ui-color-success-100: #d7ecdd;
+  --ui-color-success-200: #b3d9bf;
+  --ui-color-success-300: #86bf99;
+  --ui-color-success-400: #5ba377;
+  --ui-color-success-500: #3a7d5a;
+  --ui-color-success-600: #2d6a4a;
+  --ui-color-success-700: #25553c;
+  --ui-color-success-800: #1f4632;
+  --ui-color-success-900: #1b3b2b;
+  --ui-color-success-950: #0d2118;
+
+  --ui-color-info-50: #eef4f8;
+  --ui-color-info-100: #d9e7ef;
+  --ui-color-info-200: #b6d0de;
+  --ui-color-info-300: #8bb4c8;
+  --ui-color-info-400: #5f93ad;
+  --ui-color-info-500: #2c5f7c;
+  --ui-color-info-600: #26536c;
+  --ui-color-info-700: #21475c;
+  --ui-color-info-800: #1c3c4e;
+  --ui-color-info-900: #183342;
+  --ui-color-info-950: #0c1c25;
+
+  --ui-color-warning-50: #fbf7e8;
+  --ui-color-warning-100: #f5ecc8;
+  --ui-color-warning-200: #ead894;
+  --ui-color-warning-300: #ddbf5c;
+  --ui-color-warning-400: #cca334;
+  --ui-color-warning-500: #b8860b;
+  --ui-color-warning-600: #a07409;
+  --ui-color-warning-700: #855d08;
+  --ui-color-warning-800: #6d4c0a;
+  --ui-color-warning-900: #5b3f0c;
+  --ui-color-warning-950: #342106;
+
+  --ui-color-error-50: #fdf3ef;
+  --ui-color-error-100: #fbe4dd;
+  --ui-color-error-200: #f6c7b9;
+  --ui-color-error-300: #eda189;
+  --ui-color-error-400: #d96f50;
+  --ui-color-error-500: #b8412c;
+  --ui-color-error-600: #a03824;
+  --ui-color-error-700: #862e1e;
+  --ui-color-error-800: #71291d;
+  --ui-color-error-900: #5e251b;
+  --ui-color-error-950: #33110b;
+
+  --ui-secondary: var(--gold);
+  --ui-success: var(--status-ok);
+  --ui-info: var(--status-info);
+  --ui-warning: var(--status-warn);
+  --ui-error: var(--status-error);
+
+  /* 背景 / 文本 / 边框 */
+  --ui-text: #3a2a18;
+  --ui-text-muted: #6b5439;
+  --ui-text-toned: #57422c;
+  --ui-text-dimmed: #8b7558;
+  --ui-text-highlighted: #2a1d10;
+  --ui-text-inverted: #fff;
+
+  --ui-bg: var(--parchment-light);
+  --ui-bg-muted: #efe2c6;
+  --ui-bg-elevated: #f2e6cc;
+  --ui-bg-accented: var(--parchment-aged);
+  --ui-bg-inverted: var(--ink);
+
+  --ui-border: #c3ad8a;
+  --ui-border-muted: #d2c1a2;
+  --ui-border-accented: #9d8768;
+  --ui-border-inverted: var(--ink);
+
+  --ui-chart-1: var(--vermilion);
+  --ui-chart-2: var(--sea-blue);
+  --ui-chart-3: var(--gold);
+  --ui-chart-4: #2d6a3e;
+  --ui-chart-5: #7c4a5c;
+  --ui-chart-6: var(--sea-foam);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. 基础排版 / 画布
+ * ------------------------------------------------------------------------- */
+
+html {
+  background:
+    radial-gradient(
+      1200px 720px at 50% -12%,
+      rgba(255, 250, 236, 0.9) 0%,
+      rgba(255, 250, 236, 0) 62%
+    ),
+    var(--parchment);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-light) transparent;
+}
+
+body {
+  background: transparent;
+  color: var(--ui-text);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#__nuxt {
+  min-height: 100%;
+}
+
+#__nuxt {
+  position: relative;
+  z-index: 1;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-title);
+  color: var(--ui-text-highlighted);
+  letter-spacing: 0.01em;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: var(--vermilion);
+  color: var(--parchment-light);
+}
+
+:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ink-light);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-soft);
+}
+
+/* 动画减弱 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 移动端表单防 iOS 聚焦整页变焦 */
+@media (max-width: 768px) {
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="url"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. 航海装饰层
+ * ------------------------------------------------------------------------- */
+
+.nautical-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nautical-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px);
+  background-size:
+    40px 40px,
+    40px 40px,
+    200px 200px,
+    200px 200px;
+  opacity: 0.7;
+}
+
+.nautical-noise {
+  position: absolute;
+  inset: 0;
+  background-image: url("/textures/noise.png");
+  background-size: 128px 128px;
+  background-repeat: repeat;
+  opacity: 0.42;
+}
+
+.nautical-compass {
+  position: absolute;
+  top: -110px;
+  right: -90px;
+  width: 400px;
+  height: 400px;
+  color: var(--sea-blue);
+  opacity: 0.09;
+}
+
+.nautical-compass--low {
+  top: auto;
+  right: auto;
+  bottom: -140px;
+  left: -110px;
+  width: 320px;
+  height: 320px;
+  color: var(--vermilion);
+  opacity: 0.05;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. 通用排版件
+ * ------------------------------------------------------------------------- */
+
+.nautical-content {
+  position: relative;
+  z-index: 1;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-title {
+  font-family: var(--font-title);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+.eyebrow {
+  font-family: var(--font-title);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+}
+
+.ornament-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--ink-faded);
+}
+
+.ornament-rule::before,
+.ornament-rule::after {
+  content: "";
+  height: 1px;
+  width: min(120px, 18vw);
+  background: linear-gradient(90deg, transparent, var(--ink-light), transparent);
+}
+
+.ornament-star {
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. 站点头部 / 品牌
+ * ------------------------------------------------------------------------- */
+
+.nautical-header {
+  background: color-mix(in srgb, var(--parchment-light) 86%, transparent);
+  border-bottom: 3px double var(--ink-faded);
+  box-shadow: 0 2px 14px rgba(42, 29, 16, 0.08);
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1;
+}
+
+.brand-lockup:hover {
+  color: var(--ink);
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  color: var(--vermilion);
+  filter: drop-shadow(0 1px 0 rgba(42, 29, 16, 0.18));
+}
+
+.brand-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.brand-name .brand-star {
+  color: var(--gold);
+  font-size: 0.62em;
+  vertical-align: super;
+  margin-left: 1px;
+}
+
+.brand-latin {
+  font-family: var(--font-title);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  color: var(--ink-faded);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nautical-header nav a {
+  font-family: var(--font-title);
+  letter-spacing: 0.04em;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. 卷首 Hero
+ * ------------------------------------------------------------------------- */
+
+.nautical-hero {
+  position: relative;
+  padding: 2.25rem 0.5rem 1.25rem;
+  text-align: center;
+}
+
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 0.9rem;
+  font-family: var(--font-title);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+}
+
+.hero-eyebrow::before,
+.hero-eyebrow::after {
+  content: "";
+  height: 1px;
+  width: 42px;
+  background: var(--ink-light);
+  opacity: 0.7;
+}
+
+.hero-title {
+  margin: 0 auto;
+  max-width: 26ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4.6vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-shadow:
+    1px 1px 0 var(--parchment-dark),
+    2px 2px 5px rgba(42, 29, 16, 0.12);
+}
+
+.hero-brand {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.08em;
+  color: var(--vermilion);
+  font-style: italic;
+}
+
+.hero-brand::after {
+  content: "✦";
+  position: absolute;
+  top: -0.52em;
+  right: -0.55em;
+  font-family: serif;
+  font-size: 0.34em;
+  font-style: normal;
+  color: var(--gold);
+}
+
+.hero-subtitle {
+  max-width: 46ch;
+  margin: 0.9rem auto 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem 1.1rem;
+  margin-top: 1.15rem;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faded);
+}
+
+.hero-badges svg {
+  color: var(--vermilion);
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. 搜索卡（首页 / 头部）
+ * ------------------------------------------------------------------------- */
+
+.nautical-search-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto 1.5rem;
+  padding: 1rem 1.35rem 1.05rem;
+  background: var(--parchment-light);
+  border: 1px solid var(--ink-faded);
+  border-radius: 3px;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.nautical-search-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--ink-light);
+  border-radius: 1px;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.nautical-search-card.is-focused {
+  border-color: var(--vermilion);
+  box-shadow:
+    0 0 0 4px rgba(184, 65, 44, 0.12),
+    var(--shadow-card);
+}
+
+.nautical-search-card .search-tabs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 0.65rem;
+}
+
+.nautical-search-card .search-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-faded);
+  font-family: var(--font-title);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.nautical-search-card .search-tab:hover {
+  color: var(--ink);
+  background: rgba(184, 134, 11, 0.08);
+}
+
+.nautical-search-card .search-tab.active {
+  color: var(--parchment-light);
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 1px 4px rgba(42, 29, 16, 0.28);
+}
+
+.nautical-search-card .search-line {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-bottom: 2px solid var(--ink);
+  padding: 0.3rem 0 0.42rem;
+}
+
+.nautical-search-card .search-line-icon {
+  flex-shrink: 0;
+  color: var(--ink-faded);
+}
+
+.nautical-search-card .search-line input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.12rem;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.nautical-search-card .search-line input::placeholder {
+  color: var(--ink-light);
+  font-style: italic;
+}
+
+.nautical-search-card .search-line input:focus,
+.nautical-search-card .search-line input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.nautical-search-card .search-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.nautical-search-card .search-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-title);
+  font-size: 10.5px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: var(--ink-faded);
+}
+
+.nautical-search-card .search-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--vermilion);
+  color: var(--parchment-light);
+  font-family: var(--font-title);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(139, 47, 31, 0.28);
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+}
+
+.nautical-search-card .search-submit:hover {
+  background: var(--vermilion-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 7px rgba(139, 47, 31, 0.34);
+}
+
+.nautical-search-card .search-submit:active {
+  transform: translateY(0);
+}
+
+/* 头部紧凑搜索 */
+.nautical-compact-search input {
+  background: var(--parchment);
+  border: 1px solid var(--ink-light);
+  border-radius: 2px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-style: italic;
+}
+
+.nautical-compact-search input::placeholder {
+  color: var(--ink-light);
+  font-style: italic;
+}
+
+.nautical-compact-search input:focus {
+  border-color: var(--vermilion);
+  box-shadow: 0 0 0 3px rgba(184, 65, 44, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. 页面区块 / 卡片 / 按钮
+ * ------------------------------------------------------------------------- */
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ink-light), transparent);
+  opacity: 0.65;
+}
+
+.nautical-card {
+  position: relative;
+  background: var(--parchment-light);
+  box-shadow: var(--shadow-soft);
+  transition:
+    box-shadow 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.nautical-card::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--ink-light);
+  border-radius: 1px;
+  opacity: 0.26;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nautical-card:hover {
+  box-shadow: var(--shadow-card);
+}
+
+.nautical-card--rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--vermilion);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.25s ease;
+  z-index: 1;
+}
+
+.nautical-card--rail:hover::after {
+  transform: scaleY(1);
+}
+
+.nautical-card--poster {
+  overflow: hidden;
+}
+
+.nautical-card--poster::before {
+  z-index: 2;
+}
+
+.nautical-btn {
+  font-family: var(--font-title);
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+}
+
+.nautical-btn[class*="bg-primary"] {
+  box-shadow: 0 2px 4px rgba(139, 47, 31, 0.22);
+}
+
+a:not(.nautical-btn):hover {
+  color: var(--vermilion);
+}
+
+/* 表单控件统一衬线/直角 */
+input,
+textarea,
+select {
+  font-family: var(--font-body);
+}
+
+/* 选中态 tab 下划线加粗 */
+[data-slot="trigger"][data-state="active"] {
+  text-underline-offset: 5px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 10. 页脚
+ * ------------------------------------------------------------------------- */
+
+.nautical-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 2rem;
+  border-top: 3px double var(--ink-faded);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(42, 29, 16, 0.03) 100%
+  );
+}
+
+.nautical-footer .footer-motto {
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-faded);
+}
+
+/* ---------------------------------------------------------------------------
+ * 11. 管理后台
+ * ------------------------------------------------------------------------- */
+
+.admin-shell {
+  position: relative;
+  min-height: 100vh;
+}
+
+.nautical-admin-header {
+  background: color-mix(in srgb, var(--parchment-light) 92%, transparent);
+  border-bottom: 3px double var(--ink-faded);
+  box-shadow: 0 2px 12px rgba(42, 29, 16, 0.08);
+}
+
+.nautical-admin-header .brand-name {
+  font-size: 1.15rem;
+}
+
+.nautical-admin-nav {
+  background: color-mix(in srgb, var(--parchment-light) 82%, transparent);
+  border-bottom: 1px solid var(--ink-faded);
+  box-shadow: 0 1px 0 rgba(42, 29, 16, 0.06);
+}
+
+.nautical-admin-nav button {
+  font-family: var(--font-title);
+  letter-spacing: 0.03em;
+}
+
+.admin-page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.admin-page-title::before {
+  content: "✦";
+  color: var(--gold);
+  font-family: serif;
+  font-size: 0.72em;
+}
+
+/* 表格：古籍账册感 */
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+table thead th {
+  font-family: var(--font-title);
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  background: var(--parchment-dark);
+}
+
+/* 弹窗 / 浮层统一双线画框 */
+[role="dialog"][data-slot="content"] {
+  border: 1px solid var(--ink-faded);
+  box-shadow:
+    0 0 0 1px var(--parchment-dark) inset,
+    var(--shadow-deep);
+}
+
+/* ---------------------------------------------------------------------------
+ * 12. 登录页
+ * ------------------------------------------------------------------------- */
+
+.nautical-auth-page {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      900px 520px at 18% -10%,
+      rgba(44, 95, 124, 0.16) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      800px 480px at 92% 110%,
+      rgba(184, 65, 44, 0.12) 0%,
+      transparent 58%
+    ),
+    var(--parchment);
+}
+
+.nautical-auth-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.nautical-auth-card {
+  position: relative;
+  width: 100%;
+  max-width: 27rem;
+  padding: 2rem 1.75rem 1.75rem;
+  background: var(--parchment-light);
+  border: 1px solid var(--ink-faded);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 4px rgba(247, 238, 216, 0.65),
+    var(--shadow-deep);
+}
+
+.nautical-auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--ink-light);
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.nautical-auth-card .auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--ink-light);
+  text-align: center;
+}
+
+.nautical-auth-card .auth-brand .brand-mark {
+  width: 54px;
+  height: 54px;
+}
+
+.nautical-auth-card .auth-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+.nautical-auth-card .auth-subtitle {
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ink-faded);
+}
+
+.nautical-auth-card .auth-foot {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-faded);
+}
+
+/* ---------------------------------------------------------------------------
+ * 13. 响应式
+ * ------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .nautical-search-card {
+    padding: 0.85rem 1rem 0.95rem;
+  }
+
+  .nautical-search-card .search-line input {
+    font-size: 1rem;
+  }
+
+  .nautical-search-card .search-hint {
+    display: none;
+  }
+
+  .nautical-search-card .search-foot {
+    justify-content: flex-end;
+  }
+
+  .hero-title {
+    font-size: clamp(1.65rem, 7.5vw, 2.2rem);
+  }
+
+  .brand-latin {
+    display: none;
+  }
+
+  .brand-name {
+    font-size: 1.12rem;
+  }
+}

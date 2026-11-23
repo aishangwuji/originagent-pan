@@ -1,37 +1,18 @@
 <script setup lang="ts">
-import { Monitor, Moon, Palette, Sun } from "@lucide/vue";
+import { Check, Palette, RotateCcw, X } from "@lucide/vue";
 import {
-  type ColorModeValue,
   type FontSizeValue,
-  type NeutralColor,
-  type PrimaryColor,
-  type RadiusValue,
+  type ThemePresetId,
 } from "~/composables/useThemeConfig";
-import { useCssSupports } from "@vueuse/core";
 
 const {
   settings,
-  primaryColors,
-  neutralColors,
-  radiusValues,
-  colorModes,
+  themePresets,
   fontSizes,
   apply,
   reset,
   isDefaultTheme,
 } = useThemeConfig();
-
-const colorModeIcons: Record<ColorModeValue, typeof Sun> = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor,
-};
-
-const colorModeLabels: Record<ColorModeValue, string> = {
-  light: "浅色",
-  dark: "深色",
-  system: "系统",
-};
 
 const fontSizeLabels: Record<FontSizeValue, string> = {
   15: "小",
@@ -41,43 +22,13 @@ const fontSizeLabels: Record<FontSizeValue, string> = {
   20: "特大",
 };
 
-function selectPrimary(value: PrimaryColor) {
-  apply({ primary: value });
+function selectPreset(preset: ThemePresetId) {
+  apply({ preset });
 }
 
-function selectNeutral(value: NeutralColor) {
-  apply({ neutral: value });
+function selectFontSize(fontSize: FontSizeValue) {
+  apply({ fontSize });
 }
-
-function selectRadius(value: RadiusValue) {
-  apply({ radius: value });
-}
-
-function selectColorMode(value: ColorModeValue) {
-  apply({ colorMode: value });
-}
-
-function selectFontSize(value: FontSizeValue) {
-  apply({ fontSize: value });
-}
-
-function pickRandom<T>(list: readonly T[]): T {
-  return list[Math.floor(Math.random() * list.length)]!;
-}
-
-function randomTheme() {
-  apply({
-    primary: pickRandom(primaryColors),
-    neutral: pickRandom(neutralColors),
-    radius: pickRandom(radiusValues),
-  });
-}
-
-// 检查浏览器支持 oklch 颜色空间
-const { isSupported: supportsOklch } = useCssSupports(
-  "color",
-  "oklch(50% 0.2 30)",
-);
 </script>
 
 <template>
@@ -88,7 +39,7 @@ const { isSupported: supportsOklch } = useCssSupports(
       sideOffset: 8,
       collisionPadding: 8,
     }"
-    :ui="{ content: 'p-4 max-h-[70vh] overflow-y-auto w-full' }"
+    :ui="{ content: 'p-0 max-h-[70vh] overflow-y-auto w-full' }"
   >
     <UTooltip ignoreNonKeyboardFocus text="主题设置">
       <UButton color="neutral" variant="ghost" square aria-label="主题设置">
@@ -97,180 +48,278 @@ const { isSupported: supportsOklch } = useCssSupports(
     </UTooltip>
 
     <template #content="{ close }">
-      <div class="space-y-6">
-        <!-- Color Mode -->
+      <div class="theme-panel">
+        <div class="theme-panel-head">
+          <div>
+            <p class="theme-panel-eyebrow">CHART OF SOUND</p>
+            <h3 class="theme-panel-title">主题设置</h3>
+          </div>
+          <div class="theme-panel-actions">
+            <UButton
+              v-if="!isDefaultTheme"
+              color="neutral"
+              variant="ghost"
+              square
+              icon="i-lucide-rotate-ccw"
+              aria-label="恢复默认"
+              title="恢复默认"
+              @click="reset"
+            >
+              <RotateCcw class="size-4" />
+            </UButton>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              square
+              aria-label="关闭"
+              title="关闭"
+              @click="close"
+            >
+              <X class="size-4" />
+            </UButton>
+          </div>
+        </div>
+
         <section>
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-sm font-medium">主题模式</span>
-            <div class="flex items-center gap-1">
-              <UButton
-                v-if="!isDefaultTheme"
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-rotate-ccw"
-                aria-label="恢复默认"
-                title="恢复默认"
-                @click="reset"
-              />
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-dices"
-                aria-label="随机主题"
-                title="随机主题"
-                @click="randomTheme"
-              />
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-x"
-                aria-label="关闭"
-                title="关闭"
-                @click="close"
-              />
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <UButton
-              v-for="mode in colorModes"
-              :key="mode"
+          <p class="theme-section-label">主题预设</p>
+          <div class="preset-list">
+            <button
+              v-for="preset in themePresets"
+              :key="preset.id"
               type="button"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              block
-              :class="{
-                'ring-2 ring-primary-500': settings.colorMode === mode,
-              }"
-              @click="selectColorMode(mode)"
+              class="preset-card"
+              :class="{ active: settings.preset === preset.id }"
+              :aria-pressed="settings.preset === preset.id"
+              @click="selectPreset(preset.id)"
             >
-              <span class="flex items-center gap-2 flex-1">
-                <component :is="colorModeIcons[mode]" class="size-4" />
-                <span>{{ colorModeLabels[mode] }}</span>
-              </span>
-            </UButton>
-          </div>
-        </section>
-
-        <!-- Primary -->
-        <section v-if="supportsOklch">
-          <div class="flex items-center gap-1.5 mb-3 text-sm font-medium">
-            <span>主色调</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <UButton
-              v-for="color in primaryColors"
-              :key="color"
-              type="button"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              block
-              :class="{
-                'ring-2 ring-primary-500': settings.primary === color,
-              }"
-              @click="selectPrimary(color)"
-            >
-              <span class="flex items-center gap-2 flex-1">
+              <span class="preset-swatches" aria-hidden="true">
                 <span
-                  class="size-3 rounded-full"
-                  :class="[
-                    color === 'black'
-                      ? 'bg-black dark:bg-white'
-                      : 'bg-(--color-light) dark:bg-(--color-dark)',
-                  ]"
-                  :style="{
-                    '--color-light': `var(--color-${color}-500)`,
-                    '--color-dark': `var(--color-${color}-400)`,
-                  }"
+                  v-for="color in preset.previewColors"
+                  :key="color"
+                  class="preset-swatch"
+                  :style="{ background: color }"
                 />
-                <span class="capitalize">{{ color }}</span>
               </span>
-            </UButton>
+              <span class="preset-meta">
+                <span class="preset-name">
+                  {{ preset.name }}
+                  <span class="preset-latin">{{ preset.latin }}</span>
+                </span>
+                <span class="preset-desc">{{ preset.description }}</span>
+              </span>
+              <Check v-if="settings.preset === preset.id" class="preset-check" />
+            </button>
           </div>
         </section>
 
-        <!-- Neutral -->
-        <section v-if="supportsOklch">
-          <div class="flex items-center gap-1.5 mb-3 text-sm font-medium">
-            <span>中性灰色调</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <UButton
-              v-for="color in neutralColors"
-              :key="color"
-              type="button"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              block
-              :class="{
-                'ring-2 ring-primary-500': settings.neutral === color,
-              }"
-              @click="selectNeutral(color)"
-            >
-              <span class="flex items-center gap-2 flex-1">
-                <span
-                  class="size-3 rounded-full bg-(--color-light) dark:bg-(--color-dark)"
-                  :style="{
-                    '--color-light': `var(--color-${color}-500)`,
-                    '--color-dark': `var(--color-${color}-400)`,
-                  }"
-                />
-                <span class="capitalize">{{ color }}</span>
-              </span>
-            </UButton>
-          </div>
-        </section>
-
-        <!-- Font Size -->
         <section>
-          <div class="flex items-center gap-1.5 mb-3 text-sm font-medium">
-            <span>文字大小</span>
-          </div>
-          <div class="grid grid-cols-5 gap-2">
-            <UButton
+          <p class="theme-section-label">文字大小</p>
+          <div class="font-grid">
+            <button
               v-for="value in fontSizes"
               :key="value"
               type="button"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              block
-              :class="{
-                'ring-2 ring-primary-500': settings.fontSize === value,
-              }"
+              class="font-chip"
+              :class="{ active: settings.fontSize === value }"
+              :aria-pressed="settings.fontSize === value"
               @click="selectFontSize(value)"
             >
-              <span>{{ fontSizeLabels[value] }}</span>
-            </UButton>
+              {{ fontSizeLabels[value] }}
+            </button>
           </div>
         </section>
 
-        <!-- Radius -->
-        <section>
-          <div class="flex items-center gap-1.5 mb-3 text-sm font-medium">
-            <span>圆角大小</span>
-          </div>
-          <div class="grid grid-cols-5 gap-2">
-            <UButton
-              v-for="value in radiusValues"
-              :key="value"
-              type="button"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              block
-              :class="{
-                'ring-2 ring-primary-500': settings.radius === value,
-              }"
-              @click="selectRadius(value)"
-            >
-              <span>{{ value }}</span>
-            </UButton>
-          </div>
-        </section>
+        <p class="theme-note">
+          羊皮纸浅色已锁定 · 朱砂 / 古金 / 海图蓝
+        </p>
       </div>
     </template>
   </UPopover>
 </template>
+
+<style scoped>
+.theme-panel {
+  width: 20rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--parchment-light);
+  color: var(--ink);
+}
+
+.theme-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid var(--ink-light);
+}
+
+.theme-panel-eyebrow {
+  margin: 0 0 0.15rem;
+  font-family: var(--font-title);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  color: var(--vermilion);
+}
+
+.theme-panel-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.theme-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.theme-section-label {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-title);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--ink-faded);
+  text-transform: uppercase;
+}
+
+section + section {
+  margin-top: 1rem;
+}
+
+.preset-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.preset-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--ink-light);
+  border-radius: 2px;
+  background: var(--parchment);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.preset-card:hover {
+  border-color: var(--ink-faded);
+  background: var(--parchment-dark);
+}
+
+.preset-card.active {
+  border-color: var(--vermilion);
+  background: var(--parchment-light);
+  box-shadow: 0 0 0 3px rgba(184, 65, 44, 0.1);
+}
+
+.preset-swatches {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid var(--ink-light);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.preset-swatch {
+  width: 11px;
+  height: 34px;
+}
+
+.preset-meta {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preset-name {
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.preset-latin {
+  margin-left: 0.35rem;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--ink-faded);
+}
+
+.preset-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-faded);
+}
+
+.preset-check {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 14px;
+  height: 14px;
+  color: var(--vermilion);
+}
+
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.font-chip {
+  padding: 0.35rem 0.2rem;
+  border: 1px solid var(--ink-light);
+  border-radius: 2px;
+  background: var(--parchment);
+  color: var(--ink-soft);
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.font-chip:hover {
+  border-color: var(--ink-faded);
+  color: var(--ink);
+}
+
+.font-chip.active {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: var(--parchment-light);
+}
+
+.theme-note {
+  margin: 1rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--ink-light);
+  font-family: var(--font-title);
+  font-size: 9px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: var(--ink-faded);
+  text-align: center;
+}
+</style>

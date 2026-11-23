@@ -121,8 +121,8 @@ export default defineNuxtConfig({
           start_url: "/", // 用户点击桌面图标启动应用时的初始路由
           scope: "/", // 限制 PWA 导航控制的 URL 范围，"/" 代表整个站点
           display: "standalone", // 独立应用模式，隐藏浏览器地址栏和导航条，体验类似原生 App
-          background_color: "#0a0a0a", // 应用启动页的背景颜色
-          theme_color: "#0f172a", // 系统状态栏、标题栏的颜色
+          background_color: "#f1e6cb", // 应用启动页的背景颜色（羊皮纸）
+          theme_color: "#f1e6cb", // 系统状态栏、标题栏的颜色（羊皮纸）
           categories: ["music", "entertainment"], // 应用分类（应用商店检索用）
 
           // 供不同设备、不同场景调用的应用图标
@@ -195,7 +195,7 @@ export default defineNuxtConfig({
       },
     },
   },
-  css: ["~/assets/css/main.css"],
+  css: ["~/assets/css/main.css", "~/assets/css/theme-nautical.css"],
   icon: {
     clientBundle: {
       scan: true,
@@ -238,7 +238,7 @@ export default defineNuxtConfig({
         },
         { property: "twitter:card", content: "summary_large_image" },
         { name: "robots", content: "index,follow" },
-        { name: "theme-color", content: "#0f172a" },
+        { name: "theme-color", content: "#f1e6cb" },
         { name: "author", content: "下歌吧" },
       ],
       link: [
@@ -253,9 +253,12 @@ export default defineNuxtConfig({
     // pageTransition: { name: "page", mode: "out-in" },
   },
   // Nuxt UI 自带的 @nuxtjs/color-mode：统一由 color-mode 管理 <html> 的 .dark/.light 类
+  // 航海图志主题固定浅色：换用独立 storageKey，避免老用户本地缓存的 dark 覆盖新主题
   colorMode: {
-    preference: "dark",
-    fallback: "dark",
+    preference: "light",
+    fallback: "light",
+    storageKey: "xiageba-color-mode",
+    disableTransition: true,
   },
   features: {
     inlineStyles: true,

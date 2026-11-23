@@ -1,8 +1,29 @@
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: "green",
-      neutral: "zinc",
+      // 朱砂 / 暖墨：具体色阶由 assets/css/theme-nautical.css 覆盖为航海图志令牌
+      primary: "red",
+      neutral: "stone",
+    },
+    card: {
+      slots: {
+        root: "nautical-card",
+      },
+    },
+    button: {
+      slots: {
+        base: "nautical-btn",
+      },
+    },
+    header: {
+      slots: {
+        root: "nautical-header",
+      },
+    },
+    footer: {
+      slots: {
+        root: "nautical-footer",
+      },
     },
     navigationMenu: {
       variants: {
