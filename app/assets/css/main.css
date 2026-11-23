@@ -1,0 +1,315 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+}
+
+/* 恢复手势光标 */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /** ring 兼容低版本浏览器 chrome100 */
+  .ring:not(.ring-inset),
+  .ring-1:not(.ring-inset) {
+    --tw-ring-shadow: 0 0 0 calc(1px + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+  }
+  .ring.ring-inset,
+  .ring-1.ring-inset {
+    --tw-ring-shadow: inset 0 0 0 calc(1px + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+  }
+  .ring-2.ring-inset {
+    --tw-ring-shadow: inset 0 0 0 calc(2px + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+  }
+
+  /** modal 兼容低版本浏览器 chrome100 */
+  @supports (not (translate: 0)) {
+    .-translate-y-1\/2[role="dialog"][data-slot="content"],
+    .-translate-x-1\/2[role="dialog"][data-slot="content"] {
+      transform: translateY(var(--tw-translate-y))
+        translateX(var(--tw-translate-x));
+    }
+  }
+}
+/** end */
+
+@theme static {
+  --color-amber-400: oklch(82.8% 0.189 84.429);
+  --color-amber-500: oklch(76.9% 0.188 70.08);
+  --color-lime-400: oklch(84.1% 0.238 128.85);
+  --color-lime-500: oklch(76.8% 0.233 130.85);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-teal-400: oklch(77.7% 0.152 181.912);
+  --color-teal-500: oklch(70.4% 0.14 182.503);
+  --color-cyan-400: oklch(78.9% 0.154 211.53);
+  --color-cyan-500: oklch(71.5% 0.143 215.221);
+  --color-sky-400: oklch(74.6% 0.16 232.661);
+  --color-sky-500: oklch(68.5% 0.169 237.323);
+  --color-indigo-400: oklch(67.3% 0.182 276.935);
+  --color-indigo-500: oklch(58.5% 0.233 277.117);
+  --color-violet-400: oklch(70.2% 0.183 293.541);
+  --color-violet-500: oklch(60.6% 0.25 292.717);
+  --color-purple-400: oklch(71.4% 0.203 305.504);
+  --color-purple-500: oklch(62.7% 0.265 303.9);
+  --color-fuchsia-400: oklch(74% 0.238 322.16);
+  --color-fuchsia-500: oklch(66.7% 0.295 322.15);
+  --color-pink-400: oklch(71.8% 0.202 349.761);
+  --color-pink-500: oklch(65.6% 0.241 354.308);
+  --color-rose-400: oklch(71.2% 0.194 13.428);
+  --color-rose-500: oklch(64.5% 0.246 16.439);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-neutral-400: var(--ui-color-neutral-400);
+  --color-neutral-500: var(--ui-color-neutral-500);
+  --color-stone-400: oklch(70.9% 0.01 56.259);
+  --color-stone-500: oklch(55.3% 0.013 58.071);
+  --color-mauve-400: oklch(71.1% 0.019 323.02);
+  --color-mauve-500: oklch(54.2% 0.034 322.5);
+  --color-olive-400: oklch(73.7% 0.021 106.9);
+  --color-olive-500: oklch(58% 0.031 107.3);
+  --color-mist-400: oklch(72.3% 0.014 214.4);
+  --color-mist-500: oklch(56% 0.021 213.5);
+  --color-taupe-400: oklch(71.4% 0.014 41.2);
+  --color-taupe-500: oklch(54.7% 0.021 43.1);
+  --color-gray-400: oklch(70.7% 0.022 261.325);
+  --color-gray-500: oklch(55.1% 0.027 264.364);
+  --color-orange-400: oklch(75% 0.183 55.934);
+  --color-orange-500: oklch(70.5% 0.213 47.604);
+}
+
+/** @Deprecated */
+/* 自定义工具类 (对应 addUtilities) */
+@utility text-color-100 {
+  @apply text-zinc-950 dark:text-zinc-100;
+}
+@utility text-color-200 {
+  @apply text-zinc-900 dark:text-zinc-200;
+}
+@utility text-color-300 {
+  @apply text-zinc-800 dark:text-zinc-300;
+}
+@utility text-color-400 {
+  @apply text-zinc-700 dark:text-zinc-400;
+}
+@utility text-color-500 {
+  @apply text-zinc-600 dark:text-zinc-500;
+}
+
+@utility border-color-100 {
+  @apply border-zinc-100 dark:border-zinc-950;
+}
+@utility border-color-200 {
+  @apply border-zinc-200 dark:border-zinc-900;
+}
+@utility border-color-300 {
+  @apply border-zinc-300 dark:border-zinc-800;
+}
+@utility border-color-400 {
+  @apply border-zinc-400 dark:border-zinc-700;
+}
+@utility border-color-500 {
+  @apply border-zinc-500 dark:border-zinc-600;
+}
+
+/** @Deprecated */
+@utility bg-color-100 {
+  @apply bg-white dark:bg-zinc-900;
+}
+@utility bg-color-200 {
+  @apply bg-zinc-100 dark:bg-zinc-900;
+}
+@utility bg-color-300 {
+  @apply bg-zinc-100 dark:bg-zinc-800;
+}
+@utility bg-color-400 {
+  @apply bg-zinc-200 dark:bg-zinc-700;
+}
+@utility bg-color-500 {
+  @apply bg-zinc-300 dark:bg-zinc-600;
+}
+@utility bg-color-600 {
+  @apply bg-zinc-400 dark:bg-zinc-400;
+}
+@utility bg-color-700 {
+  @apply bg-zinc-500 dark:bg-zinc-300;
+}
+@utility bg-color-800 {
+  @apply bg-zinc-600 dark:bg-zinc-200;
+}
+@utility bg-color-900 {
+  @apply bg-zinc-700 dark:bg-zinc-100;
+}
+
+:root {
+  --ui-bg-accented: var(--ui-color-neutral-300);
+  --ui-header-height: 56px;
+}
+
+.dark {
+  --ui-bg-accented: var(--ui-color-neutral-700);
+}
+
+html.light {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+/* @Deprecated */
+html {
+  --white: #fff;
+  --text-color: #212121;
+  --bg-color-700: #e2e8f0;
+  --bg-color-800: #fff;
+  --bg-color-900: #f1f1f1;
+  --color-text-300: rgb(10 10 10 / var(--tw-bg-opacity, 1));
+  --border: #e2e8f0;
+  --primary: #16a34a;
+}
+
+/* @Deprecated */
+html.dark {
+  --text-color: #fff;
+  --bg-color-700: rgb(63 63 70);
+  --bg-color-800: rgb(39 39 42);
+  --bg-color-900: rgb(10, 10, 10);
+  --color-text-300: rgb(212 212 216);
+  --border: #27272a;
+  --primary: #16a34a;
+}
+
+body {
+  @apply bg-default/50;
+  overflow-y: scroll;
+}
+
+#__nuxt {
+  overflow-x: hidden;
+}
+
+/* hr {
+  @apply border-color-300;
+  margin: 8px 0;
+} */
+
+/** 滚动条 */
+@media screen and (min-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-corner,
+  ::-webkit-scrollbar-track {
+    @apply bg-muted/50;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-primary/40 rounded-md;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-primary/80;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary-500 hover:bg-primary-600 text-white font-medium px-4 py-2 rounded-lg transition-colors duration-200;
+  }
+
+  .btn-secondary {
+    @apply bg-zinc-700 hover:bg-zinc-600 text-white font-medium px-4 py-2 rounded-lg transition-colors duration-200;
+  }
+
+  .input-search {
+    @apply w-full bg-muted border border-muted rounded-lg px-4 py-2 placeholder-zinc-500 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all duration-200;
+  }
+
+  .card {
+    @apply bg-muted border border-muted rounded-xl overflow-hidden;
+  }
+}
+
+/** 网盘图标 */
+.icon-quark {
+  background: url("/img/pan/quark.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-baidu {
+  background: url("/img/pan/baidu.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-xunlei {
+  background: url("/img/pan/xunlei.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-uc {
+  background: url("/img/pan/uc.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-ali {
+  background: url("/img/pan/ali.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-123 {
+  background: url("/img/pan/123.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-115 {
+  background: url("/img/pan/115.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-139 {
+  background: url("/img/pan/139.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-189 {
+  background: url("/img/pan/189.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-guangya {
+  background: url("/img/pan/guangya.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+.icon-magnet {
+  background: url("/img/pan/magnet.svg") no-repeat center center;
+  background-size: cover;
+  flex-shrink: 0;
+}
+
+/** comark */
+.comark-content img.w-full {
+  width: auto;
+}
+
+/** 极验 */
+.geetest_captcha,
+.geetest_popup_wrap {
+  pointer-events: auto;
+}

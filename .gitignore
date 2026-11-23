@@ -1,0 +1,32 @@
+# Nuxt 开发/构建输出
+.output
+.data
+.nuxt
+.nitro
+.cache
+dist
+.temp
+
+# Node 依赖
+node_modules
+.pnpm-store
+
+# 日志
+logs
+*.log
+
+# 杂项
+.DS_Store
+
+# 本地环境文件
+.env
+.env.*
+!.env.example
+
+prisma/generated
+
+.xunlei-token-cache.json
+.agents
+.vscode
+.workbuddy
+.trae

@@ -1,0 +1,408 @@
+<script setup lang="ts">
+import {
+  BookOpen,
+  AlertTriangle,
+  RotateCcw,
+  Star,
+  Hash,
+  FileText,
+  Calendar,
+  User,
+  Tag,
+} from "@lucide/vue";
+import type { ApiErrorResponse } from "~/utils/type";
+
+defineOptions({
+  name: "BookDetailPage",
+});
+
+definePageMeta({ hideHeaderSearch: true });
+
+const route = useRoute();
+
+const bookId = computed(() => {
+  const raw = route.params.id as string;
+  return raw ? decodeURIComponent(raw) : "";
+});
+
+interface NovelDetail {
+  bookId: string;
+  bookName: string;
+  author: string;
+  coverImage: string;
+  bookScore: number;
+  bookStatus: number;
+  category: string;
+  chapterCount: number;
+  wordCount: number;
+  description: string;
+  tag: string;
+}
+
+const {
+  data: detail,
+  pending: loading,
+  error: fetchApiError,
+  refresh: retryFetch,
+} = await useLazyFetch<NovelDetail, ApiErrorResponse>(
+  () => `/api/novel/${bookId.value}`,
+  {
+    key: () => `novel-detail-${bookId.value}`,
+    server: true,
+    default: () => ({
+      bookId: bookId.value,
+      bookName: "",
+      author: "",
+      coverImage: "",
+      bookScore: 0,
+      bookStatus: 0,
+      category: "",
+      chapterCount: 0,
+      wordCount: 0,
+      description: "",
+      tag: "",
+    }),
+  },
+);
+
+// API 错误用 error 页面展示（404/500 等）
+watch(
+  fetchApiError,
+  (err) => {
+    if (err) {
+      throw createError({
+        statusCode: err?.data?.statusCode || err.status || 404,
+        message: err?.data?.message || err?.data?.error || "小说不存在",
+      });
+    }
+  },
+  { immediate: true },
+);
+
+// 详情封面加载错误
+const coverError = ref(false);
+watch(
+  () => detail.value?.coverImage,
+  () => {
+    coverError.value = false;
+  },
+);
+
+// 字数和章节数格式化
+const formatWordCount = (n: number) => {
+  if (!n) return "-";
+  if (n >= 10000) return `${(n / 10000).toFixed(1)}万字`;
+  return `${n}字`;
+};
+
+const formatChapters = (n: number) => (n ? `${n}章` : "-");
+const formatScore = (s: number) => (s ? Number(s).toFixed(1) : "-");
+const statusLabel = (s: number) => (s === 1 ? "已完结" : "连载中");
+const statusClass = (s: number) =>
+  s === 1
+    ? "bg-green-600 text-[var(--white)]"
+    : "bg-blue-600 text-[var(--white)]";
+
+// 分类：把 "女频_古代言情_古色古香" 转为 ["女频","古代言情","古色古香"]
+const categoryChips = computed(() => {
+  const c = detail.value?.category;
+  if (!c) return [];
+  return c.split("_").filter(Boolean);
+});
+
+const tagChips = computed(() => {
+  const t = detail.value?.tag;
+  if (!t) return [];
+  return t.split(",").filter(Boolean);
+});
+
+// 描述渲染换行
+const descriptionLines = computed(() => {
+  const d = detail.value?.description || "";
+  return d.split(/\r?\n/).filter((l) => l.trim().length > 0);
+});
+
+// ======= 试读 / 口令弹窗 =======
+const showSampleReadModal = ref(false);
+const showCodeModal = ref(false);
+
+const openSampleRead = () => {
+  showSampleReadModal.value = true;
+};
+
+const openGetCode = () => {
+  showCodeModal.value = true;
+};
+
+// 试读内容里点击"获取口令"时，先关闭试读再打开口令弹窗
+const onSampleReadGetCode = () => {
+  showSampleReadModal.value = false;
+  showCodeModal.value = true;
+};
+
+// 错误展示（兜底；上面 watch 遇到错误已经 throw，这里处理非 fatal 的状态）
+const showErrorCard = ref(false);
+const errorCardMsg = ref("");
+retryFetch;
+
+const pageTitle = computed(() => {
+  const name = detail.value?.bookName;
+  const author = detail.value?.author;
+  const parts: string[] = [];
+  if (name) parts.push(name);
+  if (author) parts.push(author);
+  parts.push("小说详情");
+  return parts.join(" - ");
+});
+
+const { siteShortTitle } = await useSiteSeo();
+
+const pageDescription = computed(() => {
+  const d = detail.value;
+  if (!d?.bookName) return `${siteShortTitle}小说详情`;
+  const desc = (d.description || "").replace(/\s+/g, " ").slice(0, 140);
+  return `${d.bookName}（${d.author} 著）${desc}`;
+});
+
+useSeoMeta({
+  title: pageTitle,
+  description: pageDescription,
+  ogTitle: pageTitle,
+  ogDescription: pageDescription,
+  twitterTitle: pageTitle,
+  twitterDescription: pageDescription,
+});
+</script>
+
+<template>
+  <main class="mt-4">
+    <!-- 错误（兜底，大部分错误已在 watch 中转走 Nuxt error 页） -->
+    <UCard v-if="showErrorCard" class="mb-6 text-center" role="alert">
+      <div
+        class="w-14 h-14 rounded-full bg-red-900/50 text-red-400 flex items-center justify-center mx-auto mb-3"
+      >
+        <AlertTriangle class="w-7 h-7" />
+      </div>
+      <h3 class="text-lg font-medium text-white mb-1">加载失败</h3>
+      <p class="text-sm text-muted">{{ errorCardMsg }}</p>
+      <button
+        class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors"
+        @click="
+          showErrorCard = false;
+          retryFetch();
+        "
+      >
+        <RotateCcw class="w-4 h-4" />
+        重新加载
+      </button>
+    </UCard>
+
+    <!-- 骨架屏 -->
+    <UCard v-else-if="loading" aria-busy="true" aria-label="正在加载小说详情">
+      <div
+        class="flex gap-4 md:gap-6 flex-col md:flex-row items-start md:items-center"
+      >
+        <div
+          class="w-28 h-40 md:w-36 md:h-52 rounded-xl bg-accented shrink-0 mx-auto md:mx-0"
+        />
+        <div class="flex-1 w-full space-y-3 text-center md:text-left">
+          <div class="h-7 bg-accented rounded w-3/4 mx-auto md:mx-0" />
+          <div class="h-4 bg-elevated rounded w-1/3 mx-auto md:mx-0" />
+          <div class="flex flex-wrap gap-2 justify-center md:justify-start">
+            <div class="h-6 bg-elevated rounded w-16" />
+            <div class="h-6 bg-elevated rounded w-16" />
+            <div class="h-6 bg-elevated rounded w-16" />
+          </div>
+          <div class="h-4 bg-elevated rounded w-1/2 mx-auto md:mx-0" />
+          <div class="h-4 bg-elevated rounded w-2/3 mx-auto md:mx-0" />
+          <div class="flex gap-2 pt-2 justify-center md:justify-start">
+            <div class="h-9 bg-elevated rounded w-28" />
+            <div class="h-9 bg-elevated rounded w-28" />
+          </div>
+        </div>
+      </div>
+    </UCard>
+
+    <!-- 详情内容 -->
+    <template v-else-if="detail?.bookName">
+      <!-- 头：封面 + 标题 + 操作 -->
+      <UCard class="mb-6">
+        <div
+          class="flex flex-col md:flex-row items-start md:items-stretch gap-4 md:gap-6"
+        >
+          <!-- 封面 -->
+          <div
+            class="relative w-28 h-40 md:w-36 md:h-52 mx-auto md:mx-0 rounded-xl overflow-hidden shrink-0 shadow-lg"
+          >
+            <img
+              v-if="!coverError && detail.coverImage"
+              :src="detail.coverImage"
+              :alt="detail.bookName"
+              class="w-full h-full object-cover"
+              width="144"
+              height="208"
+              loading="lazy"
+              decoding="async"
+              @error="coverError = true"
+            />
+            <div v-else class="w-full h-full flex items-center justify-center">
+              <BookOpen class="w-12 h-12 text-muted" />
+            </div>
+            <div
+              class="absolute top-2 left-2 px-2 py-0.5 rounded text-xs font-medium"
+              :class="statusClass(detail.bookStatus)"
+            >
+              {{ statusLabel(detail.bookStatus) }}
+            </div>
+          </div>
+
+          <!-- 文字信息 -->
+          <div class="flex-1 flex flex-col text-center md:text-left">
+            <h1
+              class="text-xl md:text-2xl font-bold mb-1"
+              :title="detail.bookName"
+            >
+              {{ detail.bookName }}
+            </h1>
+
+            <div
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted justify-center md:justify-start mb-2"
+            >
+              <span
+                class="inline-flex items-center gap-1"
+                :title="detail.author || '佚名'"
+              >
+                <User class="w-3.5 h-3.5" />
+                {{ detail.author || "佚名" }}
+              </span>
+              <span
+                v-if="detail.bookScore"
+                class="inline-flex items-center gap-1 text-yellow-500"
+              >
+                <Star class="w-3.5 h-3.5 fill-yellow-500" />
+                {{ formatScore(detail.bookScore) }}
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <FileText class="w-3.5 h-3.5" />
+                {{ formatChapters(detail.chapterCount) }}
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <Hash class="w-3.5 h-3.5" />
+                {{ formatWordCount(detail.wordCount) }}
+              </span>
+            </div>
+
+            <!-- 分类 chips -->
+            <div
+              v-if="categoryChips.length"
+              class="flex flex-wrap gap-1.5 justify-center md:justify-start mb-2"
+            >
+              <UBadge
+                v-for="(c, i) in categoryChips"
+                :key="i"
+                variant="soft"
+                :title="c"
+              >
+                {{ c }}
+              </UBadge>
+            </div>
+
+            <!-- 标签 chips -->
+            <div
+              v-if="tagChips.length"
+              class="flex flex-wrap gap-1 justify-center md:justify-start mb-4"
+            >
+              <UBadge
+                v-for="(t, i) in tagChips"
+                :key="i"
+                size="sm"
+                variant="subtle"
+                color="neutral"
+                :title="
+                  t
+                    .replaceAll('_*', '')
+                    .replaceAll('*_', '')
+                    .replace(/_/g, ' · ')
+                "
+              >
+                <template
+                  v-for="(part, pidx) in t
+                    .split('_')
+                    .filter((v) => v != '*')
+                    .slice(0, 3)"
+                  :key="pidx"
+                >
+                  <template v-if="pidx > 0"> · </template>{{ part }}
+                </template>
+              </UBadge>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div
+              class="flex flex-wrap gap-2 mt-auto pt-2 justify-center md:justify-start"
+            >
+              <UButton
+                variant="outline"
+                @click="openSampleRead"
+                icon="i-lucide-eye"
+              >
+                免费试读
+              </UButton>
+              <UButton @click="openGetCode" icon="i-lucide-key-round">
+                获取口令 · 全本阅读
+              </UButton>
+            </div>
+          </div>
+        </div>
+      </UCard>
+
+      <!-- 简介 -->
+      <UCard class="mb-6">
+        <h3 class="flex items-center gap-2 font-medium mb-3">
+          <Calendar class="w-5 h-5 text-primary" />
+          简介
+        </h3>
+        <div
+          v-if="descriptionLines.length"
+          class="space-y-2 text-sm leading-relaxed"
+        >
+          <p
+            v-for="(line, i) in descriptionLines"
+            :key="i"
+            class="whitespace-pre-wrap wrap-break-word"
+          >
+            {{ line }}
+          </p>
+        </div>
+        <p v-else class="text-sm text-muted">暂无简介</p>
+      </UCard>
+    </template>
+
+    <!-- 加载后无数据兜底 -->
+    <div v-else class="text-center py-20">
+      <div
+        class="w-20 h-20 bg-muted rounded-full flex items-center justify-center mx-auto mb-4"
+      >
+        <BookOpen class="w-8 h-8 text-muted" />
+      </div>
+      <p class="text-muted mb-4">暂无该小说详情</p>
+      <button
+        class="inline-flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors"
+        @click="navigateTo('/book')"
+      >
+        <Tag class="w-4 h-4" />
+        返回小说首页
+      </button>
+    </div>
+  </main>
+
+  <!-- 试读弹窗 -->
+  <SampleReadModal
+    v-model="showSampleReadModal"
+    :book="detail"
+    @get-code="onSampleReadGetCode"
+  />
+
+  <!-- 口令弹窗 -->
+  <GetCodeModal v-model="showCodeModal" :book="detail" />
+</template>
