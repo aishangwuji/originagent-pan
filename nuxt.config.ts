@@ -135,31 +135,31 @@ export default defineNuxtConfig({
           // 供不同设备、不同场景调用的应用图标
           icons: [
             {
-              src: "/pwa/icon-192.png",
+              src: "/pwa/icon-192.png?v=20261203",
               sizes: "192x192",
               type: "image/png",
               purpose: "any", // 默认用途，普通图标
             },
             {
-              src: "/pwa/icon-512.png",
+              src: "/pwa/icon-512.png?v=20261203",
               sizes: "512x512",
               type: "image/png",
               purpose: "any",
             },
             {
-              src: "/pwa/icon-maskable-48.png",
+              src: "/pwa/icon-maskable-48.png?v=20261203",
               sizes: "48x48",
               type: "image/png",
               purpose: "maskable", // 可裁剪图标，适配安卓等系统的圆角或异形图标，确保核心图案不被切掉
             },
             {
-              src: "/pwa/icon-maskable-128.png",
+              src: "/pwa/icon-maskable-128.png?v=20261203",
               sizes: "128x128",
               type: "image/png",
               purpose: "maskable", // 可裁剪图标，适配安卓等系统的圆角或异形图标，确保核心图案不被切掉
             },
             {
-              src: "/pwa/icon-maskable-512.png",
+              src: "/pwa/icon-maskable-512.png?v=20261203",
               sizes: "512x512",
               type: "image/png",
               purpose: "maskable", // 可裁剪图标，适配安卓等系统的圆角或异形图标，确保核心图案不被切掉
@@ -249,12 +249,17 @@ export default defineNuxtConfig({
         { name: "author", content: "北搜" },
       ],
       link: [
-        { rel: "icon", href: "/favicon.ico", sizes: "any" },
+        {
+          rel: "icon",
+          type: "image/x-icon",
+          href: "/favicon.ico?v=20261203",
+          sizes: "any",
+        },
         {
           rel: "apple-touch-icon",
-          href: "/pwa/apple-touch-icon.png",
+          href: "/pwa/apple-touch-icon.png?v=20261203",
         },
-        { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "manifest", href: "/manifest.webmanifest?v=20261203" },
       ],
     },
     // pageTransition: { name: "page", mode: "out-in" },
