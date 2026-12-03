@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 /**
  * 首页「豆瓣榜单」标签页的数据层
@@ -45,6 +45,22 @@ interface DoubanListData {
   page: number;
   pagecount: number;
 }
+
+interface DoubanInitialData {
+  class: DoubanClass[];
+  filters: Record<string, DoubanFilter[]>;
+  list: DoubanItem[];
+  page: number;
+  pagecount: number;
+}
+
+const createEmptyInitialData = (): DoubanInitialData => ({
+  class: [],
+  filters: {},
+  list: [],
+  page: 1,
+  pagecount: 0,
+});
 
 export function useDoubanList() {
   const doubanClasses = ref<DoubanClass[]>([]);
@@ -134,12 +150,16 @@ export function useDoubanList() {
   };
 
   /**
-   * 首屏数据：分类 + 筛选项 + 第一页列表一次拿回，服务端渲染。
+   * 首屏数据：分类 + 筛选项 + 第一页列表一次拿回。
    *
+   * 默认不参与 SSR：豆瓣在境外不可达，服务端等待会阻塞首屏。
+   * 需要服务端渲染时用 NUXT_PUBLIC_DOUBAN_SSR=true 显式开启。
    * 必须在 setup 里调用（useAsyncData 的限制）。
    */
   const loadInitial = async () => {
-    const { data } = await useAsyncData(
+    const doubanSsr = Boolean(useRuntimeConfig().public.doubanSsr);
+
+    const asyncData = useAsyncData(
       "douban-home",
       async () => {
         try {
@@ -165,27 +185,33 @@ export function useDoubanList() {
             pagecount: listData.pagecount || 0,
           };
         } catch {
-          return { class: [], filters: {}, list: [], page: 1, pagecount: 0 };
+          return createEmptyInitialData();
         }
       },
       {
-        server: true,
-        default: () => ({
-          class: [],
-          filters: {},
-          list: [],
-          page: 1,
-          pagecount: 0,
-        }),
+        server: doubanSsr,
+        lazy: !doubanSsr,
+        default: createEmptyInitialData,
       },
     );
 
-    doubanClasses.value = data.value?.class || [];
-    doubanFilters.value = data.value?.filters || {};
-    doubanList.value = data.value?.list || [];
-    doubanPage.value = data.value?.page || 1;
-    doubanPageCount.value = data.value?.pagecount || 0;
-    resetActiveFilters();
+    const applyInitialData = (payload?: DoubanInitialData | null) => {
+      const data = payload || createEmptyInitialData();
+      doubanClasses.value = data.class || [];
+      doubanFilters.value = data.filters || {};
+      doubanList.value = data.list || [];
+      doubanPage.value = data.page || 1;
+      doubanPageCount.value = data.pagecount || 0;
+      resetActiveFilters();
+    };
+
+    applyInitialData(asyncData.data.value);
+    watch(asyncData.data, applyInitialData);
+
+    // SSR 模式需要等待首屏数据，非 SSR 模式由浏览器异步补拉
+    if (doubanSsr) {
+      await asyncData;
+    }
   };
 
   return {

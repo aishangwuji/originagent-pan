@@ -1,5 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# 镜像源构建参数：默认官方源（适合海外 CI）。
+# 国内本地构建可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+# 以及 --build-arg APT_MIRROR=https://mirrors.tuna.tsinghua.edu.cn
+ARG NPM_REGISTRY=https://registry.npmjs.org
+ARG APT_MIRROR=
+
 # ═══════════════════════════════════════════════════════════════
 # Stage 1: Build
 #   - 安装全部依赖
@@ -9,17 +15,22 @@
 # ═══════════════════════════════════════════════════════════════
 FROM node:22-slim AS build
 
-# 国内源：apt → 清华源
-RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources && \
-    sed -i 's|security.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources
+ARG NPM_REGISTRY
+ARG APT_MIRROR
+
+# apt 源：默认官方源，仅在国内构建时替换
+RUN if [ -n "$APT_MIRROR" ]; then \
+      sed -i "s|deb.debian.org|$APT_MIRROR|g" /etc/apt/sources.list.d/debian.sources && \
+      sed -i "s|security.debian.org|$APT_MIRROR|g" /etc/apt/sources.list.d/debian.sources; \
+    fi
 
 # npm 源（corepack prepare 下载 pnpm 走 npm registry）
-RUN npm config set registry https://registry.npmmirror.com
+RUN npm config set registry "$NPM_REGISTRY"
 
 RUN corepack enable && corepack prepare pnpm@10.21.0 --activate
 
 # pnpm 源与扁平化提升（确保运行时子包 @netdisk-sdk/* 能从根 node_modules 解析依赖）
-RUN pnpm config set registry https://registry.npmmirror.com && \
+RUN pnpm config set registry "$NPM_REGISTRY" && \
     pnpm config set shamefully-hoist true
 
 WORKDIR /app
@@ -89,9 +100,14 @@ RUN rm -rf ./node_modules/.pnpm/typescript@* \
 # ═══════════════════════════════════════════════════════════════
 FROM node:22-slim AS production
 
-# 国内源：apt → 清华源
-RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources && \
-    sed -i 's|security.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources
+ARG APT_MIRROR
+ARG APP_REVISION=dev
+
+# apt 源：默认官方源，仅在国内构建时替换
+RUN if [ -n "$APT_MIRROR" ]; then \
+      sed -i "s|deb.debian.org|$APT_MIRROR|g" /etc/apt/sources.list.d/debian.sources && \
+      sed -i "s|security.debian.org|$APT_MIRROR|g" /etc/apt/sources.list.d/debian.sources; \
+    fi
 
 # 运行时系统依赖（Prisma 引擎需要 openssl）
 RUN apt-get update -y && \
@@ -120,6 +136,7 @@ COPY --from=build /app/package.json   ./
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
+ENV APP_REVISION=$APP_REVISION
 
 EXPOSE 3000
 

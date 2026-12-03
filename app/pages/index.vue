@@ -442,6 +442,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
           icon: 'i-lucide-flame',
           value: 'douban',
           slot: 'douban',
+          disabled: doubanClasses.length === 0,
         },
         {
           label: '番组放送',

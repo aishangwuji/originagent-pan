@@ -12,26 +12,38 @@
         ▼
 GitHub aishangwuji/originagent-pan (private)
         │
-        ├─ bash D:\Projects\yunwei\scripts\xiageba\deploy-xiageba.sh
+        ├─ GitHub Actions：构建镜像 → 推送 GHCR（latest + sha-<提交短哈希>）
         ▼
-en 服务器：git reset --hard → 重打 en 补丁 → 构建 → 滚动重启 → 健康检查
+控制机 bash D:\Projects\yunwei\scripts\xiageba\deploy-xiageba.sh
+        │
+        ├─ 等待该提交的 CI 成功
+        ├─ 按 sha 标签拉取镜像 → 滚动重启 → 健康检查
+        ├─ 失败自动回滚到上一版本
+        └─ 清理 Cloudflare 缓存
 ```
 
-**服务器不是开发环境。** 服务器上的 Deploy Key 只读，禁止在服务器上改代码。
+**服务器不构建、不运行源码。** 唯一发布物是 CI 产出的镜像；服务器上的
+`/opt/xiageba/src` 只保留 `.env` 与生产 compose 清单。
 
-## en 环境补丁不在此仓库
+## 海外环境差异用配置表达
 
-豆瓣在国外不可达导致的 3 处改动（SSR 阻塞、超时可配、标签置灰）由
-`D:\Projects\yunwei\scripts\xiageba\apply-patches.py` 在**每次部署时幂等重打**，
-不进入本仓库代码。业务改动请直接提交，不要改那个脚本。
+豆瓣在境外不可达，相关行为已进入正式代码，不再依赖部署时打补丁：
 
-## 构建红线
+| 环境变量 | 默认值 | 作用 |
+|---|---|---|
+| `NUXT_PUBLIC_DOUBAN_SSR` | `false` | 是否让豆瓣数据参与 SSR；境外保持 false，由浏览器异步补拉 |
+| `DOUBAN_TIMEOUT_MS` | `15000` | 豆瓣接口超时，境外可调小以快速失败 |
 
-en 只有 3.8 GB 物理内存，Nuxt 构建峰值会打满内存。部署脚本已内置：
-- `/swapfile2` 4 GB swap 兜底
-- `build.sh` 限 Node 堆 2560 MB
-- **不得与博客构建并发**
-- 单次构建约 10–15 分钟
+没有数据时「热门影视」标签会自动禁用，其余板块不受影响。
+
+## 发布与回滚
+
+- 正常发布：控制机执行一次发布脚本，指定提交由脚本自动取 `origin/main`。
+- 只体检：发布脚本加 `--verify`。
+- 回滚：服务器侧执行 `bash /opt/xiageba/deploy/deploy.sh --rollback`，
+  会切回上一版镜像并重新做健康检查。
+- 固定版本：每版镜像带 `sha-<短哈希>` 标签，发布记录写在部署状态目录，
+  不再依赖可变的 `latest`。
 
 ## 本机不要起 dev 环境
 

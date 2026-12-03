@@ -24,6 +24,9 @@ interface DoubanResult {
   vod_subtitle: string;
 }
 
+// 境外网络访问豆瓣可能长期不通，部署侧可用 DOUBAN_TIMEOUT_MS 调小超时快速失败
+const DOUBAN_TIMEOUT_MS = Number(process.env.DOUBAN_TIMEOUT_MS) || 15000;
+
 const CLASSES = [
   { type_id: "short_drama", type_name: "选短剧" },
   { type_id: "movie", type_name: "选电影" },
@@ -543,7 +546,7 @@ async function fetchCategory(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       referer,
     },
-    timeout: 15000,
+    timeout: DOUBAN_TIMEOUT_MS,
   });
 
   const data = res.data as DoubanResponse;
@@ -618,7 +621,7 @@ async function fetchShortDrama(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       Referer: "https://www.iqiyi.com/",
     },
-    timeout: 15000,
+    timeout: DOUBAN_TIMEOUT_MS,
   });
 
   const json = res.data as {

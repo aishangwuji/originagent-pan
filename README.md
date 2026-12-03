@@ -352,7 +352,20 @@ docker compose up -d --build
 
 端口映射 `5736:3000`，访问 <http://localhost:5736>。
 
-Dockerfile 要点：`node:20-slim` 构建与运行 → corepack 激活 pnpm 10.21.0 → `pnpm install --frozen-lockfile` → `prisma generate` → `pnpm build` → `postbuild.mjs` → `pnpm prune --prod` → 运行阶段重新 `prisma generate`（`debian-openssl-3.0.x` 二进制兼容）。
+国内网络构建时显式切换镜像源（默认走官方源，适合海外 CI）：
+
+```bash
+docker build \
+  --build-arg NPM_REGISTRY=https://registry.npmmirror.com \
+  --build-arg APT_MIRROR=https://mirrors.tuna.tsinghua.edu.cn \
+  -t originagent-pan:local .
+```
+
+生产发布不走服务器本地构建：由 GitHub Actions 构建并推送 GHCR，服务器按
+提交短哈希拉取镜像。生产 compose 清单见 `deploy/docker-compose.prod.yml`，
+完整流程见 [README-DEV.md](./README-DEV.md)。
+
+Dockerfile 要点：`node:22-slim` 构建与运行 → corepack 激活 pnpm 10.21.0 → `pnpm install --frozen-lockfile` → `prisma generate` → `pnpm build` → `postbuild.mjs` → `pnpm prune --prod` → 运行阶段复用 `.output` 与生产依赖（`debian-openssl-3.0.x` 二进制兼容）。
 
 ### 路由与渲染规则
 

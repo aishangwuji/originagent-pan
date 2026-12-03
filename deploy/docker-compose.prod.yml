@@ -1,0 +1,36 @@
+# 生产部署清单（服务器侧由部署脚本同步为 /opt/xiageba/src/docker-compose.yml）
+#
+# 发布物只有一个：CI 构建并推送到 GHCR 的镜像。
+# 服务器不构建、不拉源码，IMAGE_TAG 由部署脚本按提交短哈希固定传入。
+name: src
+
+services:
+  db:
+    image: groonga/pgroonga:4.0.6-alpine-18
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -p 5432 -q -U $${POSTGRES_USER}
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  app:
+    image: ghcr.io/aishangwuji/originagent-pan:${IMAGE_TAG:?IMAGE_TAG is required}
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:5736:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

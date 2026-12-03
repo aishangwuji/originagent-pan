@@ -36,46 +36,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Dockerfile for overseas CI runner
-        run: |
-          sed -e '/mirrors\.tuna\.tsinghua\.edu\.cn/d' \
-              -e '/# 国内源：apt/d' \
-              -e 's/https:\/\/registry\.npmmirror\.com/https:\/\/registry.npmjs.org/g' \
-              Dockerfile > Dockerfile.ci
-
-      - name: Apply en overseas patches (Douban non-blocking SSR)
-        run: |
-          python3 - <<'EOF'
-          import pathlib
-
-          def patch(relpath, old, new, count=1):
-              p = pathlib.Path(relpath)
-              text = p.read_text(encoding='utf-8')
-              if new in text:
-                  print(f'SKIP {relpath}')
-                  return
-              assert text.count(old) == count, f'Expected {count} anchors in {relpath}, found {text.count(old)}'
-              p.write_text(text.replace(old, new, count), encoding='utf-8')
-              print(f'OK   {relpath}')
-
-          patch(
-              'app/composables/useDoubanList.ts',
-              '      {\n        server: true,\n        default: () => ({\n          class: [],\n          filters: {},\n          list: [],\n          page: 1,\n          pagecount: 0,\n        }),\n      },',
-              '      {\n        server: false,\n        lazy: true,\n        default: () => ({\n          class: [],\n          filters: {},\n          list: [],\n          page: 1,\n          pagecount: 0,\n        }),\n      },'
-          )
-          patch(
-              'app/pages/index.vue',
-              "        {\n          label: '热门影视',\n          icon: 'i-lucide-flame',\n          value: 'douban',\n          slot: 'douban',\n        },",
-              "        {\n          label: '热门影视',\n          icon: 'i-lucide-flame',\n          value: 'douban',\n          slot: 'douban',\n          disabled: doubanClasses.length === 0,\n        },"
-          )
-          patch(
-              'server/api/home/douban.get.ts',
-              '    timeout: 15000,',
-              '    timeout: Number(process.env.DOUBAN_TIMEOUT_MS) || 15000,',
-              count=2
-          )
-          EOF
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -99,10 +59,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile.ci
+          file: Dockerfile
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -6,6 +6,13 @@ const configDir = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-06-01",
+  runtimeConfig: {
+    public: {
+      // 豆瓣接口在境外不可达，默认不参与 SSR，避免首屏被超时拖住。
+      // 本地或境内环境需要服务端渲染时设置 NUXT_PUBLIC_DOUBAN_SSR=true。
+      doubanSsr: false,
+    },
+  },
   modules: [
     "@comark/nuxt",
     "@nuxt/ui",
@@ -307,6 +314,11 @@ export default defineNuxtConfig({
     "/manifest.webmanifest": {
       headers: {
         "Cache-Control": "public, max-age=86400, stale-while-revalidate=600",
+      },
+    },
+    "/api/health": {
+      headers: {
+        "Cache-Control": "no-store",
       },
     },
   },
