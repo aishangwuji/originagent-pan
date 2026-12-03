@@ -113,8 +113,8 @@ export default defineNuxtConfig({
         // 因此下方移除全部 workbox 缓存后，安装能力不受影响
         manifest: {
           id: "/", // PWA 的唯一标识符，防止由于 start_url 改变导致生成两个应用
-          name: "下歌吧", // 应用的完整名称（安装时显示）
-          short_name: "下歌吧", // 应用的简短名称（桌面图标下方显示）
+          name: "北搜", // 应用的完整名称（安装时显示）
+          short_name: "北搜", // 应用的简短名称（桌面图标下方显示）
           description:
             "一个快捷便利的公开网盘搜索引擎，为您提供各类优质网盘资源的在线搜索", // 应用描述
           lang: "zh-CN", // 应用默认语言
@@ -205,7 +205,7 @@ export default defineNuxtConfig({
     baseURL: "/",
     head: {
       htmlAttrs: { lang: "zh-CN" },
-      title: "下歌吧 - 免费网盘资源搜索引擎",
+      title: "北搜 - 免费网盘资源搜索引擎",
       meta: [
         { charset: "utf-8" },
         {
@@ -216,22 +216,22 @@ export default defineNuxtConfig({
         {
           name: "keywords",
           content:
-            "下歌吧,网盘搜索,搜索引擎,公开网盘,资源搜索,百度网盘,夸克网盘,迅雷云盘,UC网盘,免费资源",
+            "北搜,网盘搜索,搜索引擎,公开网盘,资源搜索,百度网盘,夸克网盘,迅雷云盘,UC网盘,免费资源",
         },
         {
           name: "description",
           content:
-            "下歌吧是一个快捷便利的公开网盘搜索引擎，为您提供各类优质网盘资源的在线搜索、精准筛选服务。",
+            "北搜是一个快捷便利的公开网盘搜索引擎，为您提供各类优质网盘资源的在线搜索、精准筛选服务。",
         },
-        { property: "og:site_name", content: "下歌吧" },
+        { property: "og:site_name", content: "北搜" },
         { property: "og:type", content: "website" },
-        { property: "og:title", content: "下歌吧 - 免费网盘资源搜索引擎" },
+        { property: "og:title", content: "北搜 - 免费网盘资源搜索引擎" },
         {
           property: "og:description",
           content:
-            "下歌吧是一个快捷便利的公开网盘搜索引擎，为您提供各类优质网盘资源的在线搜索、精准筛选服务。",
+            "北搜是一个快捷便利的公开网盘搜索引擎，为您提供各类优质网盘资源的在线搜索、精准筛选服务。",
         },
-        { name: "twitter:title", content: "下歌吧 - 免费网盘资源搜索引擎" },
+        { name: "twitter:title", content: "北搜 - 免费网盘资源搜索引擎" },
         {
           name: "twitter:description",
           content: "快捷便利的公开网盘搜索引擎，轻松找资源。",
@@ -239,7 +239,7 @@ export default defineNuxtConfig({
         { property: "twitter:card", content: "summary_large_image" },
         { name: "robots", content: "index,follow" },
         { name: "theme-color", content: "#f1e6cb" },
-        { name: "author", content: "下歌吧" },
+        { name: "author", content: "北搜" },
       ],
       link: [
         { rel: "icon", href: "/favicon.ico", sizes: "any" },

@@ -25,7 +25,7 @@ const [{ icpLicence, siteShortTitle }, { data: layoutData }] =
 const route = useRoute();
 
 // 接口尚未返回时用品牌名兜底，避免首帧出现空标题
-const siteName = computed(() => siteShortTitle || "下歌吧");
+const siteName = computed(() => siteShortTitle || "北搜");
 
 const menuLinks = computed<PublicLayoutLink[]>(() => {
   const list = layoutData.value?.data?.menuItems;

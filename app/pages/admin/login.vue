@@ -8,7 +8,7 @@ import type { FormSubmitEvent, AuthFormField, FormError } from "@nuxt/ui";
 import { useStyleTag, useMounted, useStorage } from "@vueuse/core";
 
 const { siteShortTitle } = await useSiteSeo();
-const siteName = computed(() => siteShortTitle || "下歌吧");
+const siteName = computed(() => siteShortTitle || "北搜");
 
 useSeoMeta({
   title: `登录管理后台`,

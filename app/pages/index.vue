@@ -93,7 +93,7 @@ const [
 const hotwords = computed(() => hotwordsData.value?.data || []);
 
 // 站点短标题接口失败时用品牌名兜底，避免卷首出现空标题
-const siteName = computed(() => siteShortTitle || "下歌吧");
+const siteName = computed(() => siteShortTitle || "北搜");
 
 const hasHotwords = computed(() => hotwords.value.length > 0);
 const hasHistory = computed(() => musicStore.searchHistory.length > 0);

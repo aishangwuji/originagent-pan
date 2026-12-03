@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 const { username, logout } = useAuth();
 const router = useRouter();
 const { siteShortTitle } = await useSiteSeo();
-const siteName = computed(() => siteShortTitle || "下歌吧");
+const siteName = computed(() => siteShortTitle || "北搜");
 
 const handleLogout = () => {
   logout();
