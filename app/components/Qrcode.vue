@@ -33,7 +33,7 @@ watch(() => route.path, renderQrCode);
 
 <template>
   <div
-    class="fixed bottom-4 left-[calc(100vw-12rem)] max-2xl:hidden transition-opacity duration-300 opacity-60 hover:opacity-100"
+    class="fixed bottom-4 left-[calc(100vw-12rem)] z-30 max-2xl:hidden transition-opacity duration-300 opacity-60 hover:opacity-100"
   >
     <div class="bg-default rounded-lg p-3 border border-muted text-center">
       <div class="size-36 mx-auto bg-white rounded-lg">

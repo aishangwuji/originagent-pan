@@ -231,7 +231,6 @@ body,
 
 #__nuxt {
   position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -604,7 +603,7 @@ samp {
 
 .nautical-search-card {
   position: relative;
-  z-index: 2;
+  z-index: 20;
   width: 100%;
   max-width: 44rem;
   margin: 0 auto 1.5rem;
@@ -987,6 +986,8 @@ a:not(.nautical-btn):hover {
 }
 
 .nautical-admin-header {
+  position: relative;
+  z-index: 1;
   background: color-mix(in srgb, var(--parchment-light) 92%, transparent);
   border-bottom: 3px double var(--ink-faded);
   box-shadow: 0 2px 12px rgba(42, 29, 16, 0.08);

@@ -882,7 +882,7 @@ const goToBangumiSearch = async (item: BangumiItem) => {
   @media (hover: hover) and (min-width: 64rem) {
     &:hover {
       .link {
-        @apply absolute z-50 bg-default min-w-full border-muted text-primary;
+        @apply absolute z-10 bg-default min-w-full border-muted text-primary;
       }
     }
   }
