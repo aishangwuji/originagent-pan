@@ -48,14 +48,14 @@ jobs:
           python3 - <<'EOF'
           import pathlib
 
-          def patch(relpath, old, new):
+          def patch(relpath, old, new, count=1):
               p = pathlib.Path(relpath)
               text = p.read_text(encoding='utf-8')
               if new in text:
                   print(f'SKIP {relpath}')
                   return
-              assert old in text, f'Anchor not found in {relpath}'
-              p.write_text(text.replace(old, new, 1), encoding='utf-8')
+              assert text.count(old) == count, f'Expected {count} anchors in {relpath}, found {text.count(old)}'
+              p.write_text(text.replace(old, new, count), encoding='utf-8')
               print(f'OK   {relpath}')
 
           patch(
@@ -64,14 +64,15 @@ jobs:
               '      {\n        server: false,\n        lazy: true,\n        default: () => ({\n          class: [],\n          filters: {},\n          list: [],\n          page: 1,\n          pagecount: 0,\n        }),\n      },'
           )
           patch(
-              'app/composables/useDoubanList.ts',
-              '    const result = [\n      { id: "hot", name: "热门影视", isHot: true },\n      ...doubanClasses,',
-              '    const result = [\n      { id: "hot", name: "热门影视", isHot: true, disabled: doubanClasses.length === 0 },\n      ...doubanClasses,'
+              'app/pages/index.vue',
+              "        {\n          label: '热门影视',\n          icon: 'i-lucide-flame',\n          value: 'douban',\n          slot: 'douban',\n        },",
+              "        {\n          label: '热门影视',\n          icon: 'i-lucide-flame',\n          value: 'douban',\n          slot: 'douban',\n          disabled: doubanClasses.length === 0,\n        },"
           )
           patch(
               'server/api/home/douban.get.ts',
-              'timeout: 15000,',
-              'timeout: Number(process.env.DOUBAN_TIMEOUT_MS) || 15000,'
+              '    timeout: 15000,',
+              '    timeout: Number(process.env.DOUBAN_TIMEOUT_MS) || 15000,',
+              count=2
           )
           EOF
 
