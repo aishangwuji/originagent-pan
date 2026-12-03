@@ -1,0 +1,107 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  GHCR_IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  secret-scan:
+    name: Scan for secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: Build and push Docker image
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Dockerfile for overseas CI runner
+        run: |
+          sed -e '/mirrors\.tuna\.tsinghua\.edu\.cn/d' \
+              -e '/# 国内源：apt/d' \
+              -e 's/https:\/\/registry\.npmmirror\.com/https:\/\/registry.npmjs.org/g' \
+              Dockerfile > Dockerfile.ci
+
+      - name: Apply en overseas patches (Douban non-blocking SSR)
+        run: |
+          python3 - <<'EOF'
+          import pathlib
+
+          def patch(relpath, old, new):
+              p = pathlib.Path(relpath)
+              text = p.read_text(encoding='utf-8')
+              if new in text:
+                  print(f'SKIP {relpath}')
+                  return
+              assert old in text, f'Anchor not found in {relpath}'
+              p.write_text(text.replace(old, new, 1), encoding='utf-8')
+              print(f'OK   {relpath}')
+
+          patch(
+              'app/composables/useDoubanList.ts',
+              '      {\n        server: true,\n        default: () => ({\n          class: [],\n          filters: {},\n          list: [],\n          page: 1,\n          pagecount: 0,\n        }),\n      },',
+              '      {\n        server: false,\n        lazy: true,\n        default: () => ({\n          class: [],\n          filters: {},\n          list: [],\n          page: 1,\n          pagecount: 0,\n        }),\n      },'
+          )
+          patch(
+              'app/composables/useDoubanList.ts',
+              '    const result = [\n      { id: "hot", name: "热门影视", isHot: true },\n      ...doubanClasses,',
+              '    const result = [\n      { id: "hot", name: "热门影视", isHot: true, disabled: doubanClasses.length === 0 },\n      ...doubanClasses,'
+          )
+          patch(
+              'server/api/home/douban.get.ts',
+              'timeout: 15000,',
+              'timeout: Number(process.env.DOUBAN_TIMEOUT_MS) || 15000,'
+          )
+          EOF
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.GHCR_IMAGE }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.ci
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
