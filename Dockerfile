@@ -49,6 +49,9 @@ RUN DATABASE_URL="postgresql://placeholder:5432/db" PRISMA_SQL_SKIP_PLANNER=true
 # 预热 prisma 引擎二进制（schema-engine），确保运行时无需联网下载
 RUN DATABASE_URL="postgresql://placeholder:5432/db" npx prisma validate >/dev/null 2>&1 || true
 
+# 构建 workspace 内的 @netdisk-sdk/* 包（Nitro 将其作为 external 依赖在运行时加载）
+RUN pnpm -C packages/netdisk-sdk-js build
+
 RUN pnpm build
 
 RUN node postbuild.mjs
@@ -102,9 +105,10 @@ WORKDIR /app
 # .output 包含 Nuxt 服务端产物及 .output/server/node_modules（仅运行时依赖，约 38MB）
 COPY --from=build /app/.output       ./.output
 
-# 根 node_modules：供 prisma CLI（migrate deploy）使用
-# 服务端运行时优先使用 .output/server/node_modules，不依赖此目录
+# 根 node_modules：供 prisma CLI（migrate deploy）及 external workspace 包使用
 COPY --from=build /app/node_modules  ./node_modules
+# workspace 包（@netdisk-sdk/* 构建产物 dist/，供 node_modules 软链解析）
+COPY --from=build /app/packages      ./packages
 
 # Prisma 相关（运行时 migrate deploy 需要）
 COPY --from=build /app/prisma         ./prisma
