@@ -18,8 +18,9 @@ RUN npm config set registry https://registry.npmmirror.com
 
 RUN corepack enable && corepack prepare pnpm@10.21.0 --activate
 
-# pnpm 源
-RUN pnpm config set registry https://registry.npmmirror.com
+# pnpm 源与扁平化提升（确保运行时子包 @netdisk-sdk/* 能从根 node_modules 解析依赖）
+RUN pnpm config set registry https://registry.npmmirror.com && \
+    pnpm config set shamefully-hoist true
 
 WORKDIR /app
 
