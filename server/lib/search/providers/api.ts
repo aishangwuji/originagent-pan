@@ -210,7 +210,12 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
 const resolveOnce = async (
   resolve: ResolveConfig,
   item: MappedItem,
-  ctx: { keyword: string; signal?: AbortSignal; timeoutMs: number },
+  ctx: {
+    keyword: string;
+    signal?: AbortSignal;
+    timeoutMs: number;
+    config: any;
+  },
 ): Promise<string> => {
   const resultPath = resolve.result_path || "url";
   const vars = { keyword: ctx.keyword, kw: ctx.keyword, item: item.__raw };
@@ -323,6 +328,7 @@ const resolveLinks = async (
         keyword: ctx.keyword,
         signal: ctx.signal,
         timeoutMs,
+        config: ctx.config,
       });
       await setRedisCache(key, link, ttl);
       return { ...stripRaw(item), url: link };
