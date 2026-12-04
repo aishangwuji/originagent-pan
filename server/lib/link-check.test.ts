@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 const { postMock, configMock } = vi.hoisted(() => ({
   postMock: vi.fn(),
   configMock: vi.fn(),
@@ -13,9 +12,11 @@ vi.mock("#server/lib/configCache", () => ({
 import { checkLinksViaApi } from "./link-check";
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   postMock.mockReset();
   configMock.mockReset();
   configMock.mockResolvedValue({ link_check_servers: "https://check.test" });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 describe("第三方链接检测", () => {
@@ -106,12 +107,19 @@ describe("第三方链接检测", () => {
   });
 
   it("全部重试失败时标记为不可用，调用方放弃落库", async () => {
-    postMock.mockRejectedValue(new Error("502"));
+    vi.useFakeTimers();
+    try {
+      postMock.mockRejectedValue(new Error("502"));
 
-    const outcome = await checkLinksViaApi(["https://pan.quark.cn/s/ok"]);
+      const pending = checkLinksViaApi(["https://pan.quark.cn/s/ok"]);
+      await vi.runAllTimersAsync();
+      const outcome = await pending;
 
-    expect(postMock).toHaveBeenCalledTimes(6);
-    expect(outcome?.available).toBe(false);
+      expect(postMock).toHaveBeenCalledTimes(10);
+      expect(outcome?.available).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uncertain 结果会再问一轮，变为 ok 则判定有效", async () => {

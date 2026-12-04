@@ -28,14 +28,18 @@ const DISK_TYPE_MAP: Partial<Record<PanFilter, string>> = {
 
 const CHECK_PATH = "/api/check/links";
 const BATCH_SIZE = 10;
-/** 单批传输失败（404/502/超时等）的重试次数 */
-const MAX_ATTEMPTS = 6;
+/**
+ * 单批传输失败（404/502/超时等）的重试次数。
+ * 该服务入口按连接随机落到多个后端，实测只有约三成连接能命中正确路由，
+ * 失败大多在数百毫秒内返回，因此多试几次成本不高。
+ */
+const MAX_ATTEMPTS = 10;
 /** 返回 uncertainty 的链接再多问一轮，服务端通常有短期缓存，重问很快 */
 const UNCERTAIN_ROUNDS = 1;
-const RETRY_BACKOFF_MS = 250;
-const REQUEST_TIMEOUT_MS = 20_000;
+const RETRY_BACKOFF_MS = 150;
+const REQUEST_TIMEOUT_MS = 15_000;
 /** 整个检测过程的总时限，避免后台任务被不可用服务拖住 */
-const TOTAL_TIME_BUDGET_MS = 120_000;
+const TOTAL_TIME_BUDGET_MS = 150_000;
 
 /** 检测服务偶发把请求分到错误后端，带浏览器标识可少触发部分网关拦截 */
 const BROWSER_HEADERS = {
@@ -88,7 +92,7 @@ const getServers = async (): Promise<string[]> => {
 const requestBatch = async (
   server: string,
   items: { disk_type: string; url: string; password?: string }[],
-): Promise<CheckResultItem[] | null> => {
+): Promise<{ results: CheckResultItem[] | null; error?: string }> => {
   try {
     const res = await axios.post(
       `${server}${CHECK_PATH}`,
@@ -104,9 +108,21 @@ const requestBatch = async (
         timeout: REQUEST_TIMEOUT_MS,
       },
     );
-    return Array.isArray(res.data?.results) ? res.data.results : null;
-  } catch {
-    return null;
+    const results = Array.isArray(res.data?.results) ? res.data.results : null;
+    return results
+      ? { results }
+      : { results: null, error: "响应缺少 results 字段" };
+  } catch (err: unknown) {
+    const axiosErr = err as {
+      response?: { status?: number };
+      code?: string;
+      message?: string;
+    };
+    const status = axiosErr.response?.status;
+    return {
+      results: null,
+      error: status ? `HTTP ${status}` : axiosErr.code || axiosErr.message || "请求失败",
+    };
   }
 };
 
@@ -120,10 +136,14 @@ const fetchBatchStates = async (
   attemptOffset: number,
   deadline: number,
 ): Promise<Map<string, string> | null> => {
+  let lastError = "";
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    if (Date.now() > deadline) return null;
+    if (Date.now() > deadline) {
+      lastError = "超出总时限";
+      break;
+    }
     const server = servers[(attemptOffset + attempt) % servers.length]!;
-    const results = await requestBatch(server, items);
+    const { results, error } = await requestBatch(server, items);
     if (results) {
       const byUrl = new Map<string, string>();
       for (const result of results) {
@@ -132,10 +152,14 @@ const fetchBatchStates = async (
       }
       return byUrl;
     }
+    lastError = error || "请求失败";
     if (attempt < MAX_ATTEMPTS - 1) {
       await sleep(RETRY_BACKOFF_MS * (attempt + 1));
     }
   }
+  console.warn(
+    `[链接检测] 批次重试耗尽（${items.length} 条）：${lastError}`,
+  );
   return null;
 };
 
