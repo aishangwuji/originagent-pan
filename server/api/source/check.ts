@@ -5,8 +5,7 @@ import {
   setRedisCacheMany,
 } from "#server/lib/redis";
 import {
-  resolveLinkStatus,
-  submitCheckRequest,
+  checkLinkStatuses,
   type PanCheckLinkStatus,
 } from "#server/lib/pan-check";
 
@@ -111,24 +110,21 @@ export default defineEventHandler(async (event) => {
     return { success: false, message: "没有有效的链接" };
   }
 
-  let serverId: number | undefined;
-
   if (pendingCheck.length > 0) {
-    // PanCheck 现在同步返回检测结果，无需异步任务与轮询
-    const result = await submitCheckRequest(pendingCheck.map(([url]) => url));
-    if (!result) {
+    const outcome = await checkLinkStatuses(
+      pendingCheck.map(([link]) => link),
+    );
+    if (!outcome.available) {
       // 缓存未命中的部分检测失败；若全部命中缓存则仍返回成功
       if (Object.keys(statuses).length === 0) {
-        return { success: false, message: "检测失败或未配置 PanCheck 服务" };
+        return { success: false, message: "检测失败或未配置检测服务" };
       }
       return {
         success: true,
         statuses,
-        message: "部分链接检测失败或未配置 PanCheck 服务",
+        message: "部分链接检测失败或未配置检测服务",
       };
     }
-
-    serverId = result.server_id;
 
     // 仅缓存有效链接，失效链接不缓存以便下次重新检测
     const cacheEntries: {
@@ -138,7 +134,7 @@ export default defineEventHandler(async (event) => {
     }[] = [];
 
     for (const [link, key, cacheKey] of pendingCheck) {
-      const status = resolveLinkStatus(link, result);
+      const status = outcome.statuses.get(link.trim()) || "unknown";
       statuses[key] = status;
       if (status === "valid") {
         cacheEntries.push({
@@ -160,10 +156,5 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     statuses,
-    server_id: serverId,
-    // submission_id: result.submission_id,
-    // total_duration: result.total_duration,
-    // invalid_format_count: result.invalid_format_count,
-    // duplicate_count: result.duplicate_count,
   };
 });

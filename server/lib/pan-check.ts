@@ -1,6 +1,7 @@
 import { getConfigValues } from "#server/lib/configCache";
 import axios from "axios";
 import https from "https";
+import { checkLinksViaApi } from "./link-check";
 
 /** PanCheck 单条链接的详细检测结果 */
 export interface PanCheckLinkResult {
@@ -99,6 +100,16 @@ export const checkLinkStatuses = async (
     ...new Set(links.map((link) => String(link || "").trim()).filter(Boolean)),
   ];
   if (unique.length === 0) return { available: true, statuses };
+
+  // 优先使用可配置的第三方检测 API（PanSou 兼容），未配置或不可用时回退旧 PanCheck
+  const viaApi = await checkLinksViaApi(unique);
+  if (viaApi?.available) {
+    const merged = new Map<string, PanCheckLinkStatus>();
+    for (const [link, status] of viaApi.statuses) {
+      merged.set(link, status);
+    }
+    return { available: true, statuses: merged };
+  }
 
   const servers = await getPanCheckServers();
   if (servers.length === 0) return { available: false, statuses };

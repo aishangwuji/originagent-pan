@@ -47,11 +47,13 @@ vi.mock("#server/lib/redis", () => ({
 }));
 
 vi.mock("#server/lib/pan-check", () => ({
-  submitCheckRequest: async () => {
+  checkLinkStatuses: async (links: string[]) => {
     h.submitCalls++;
-    return { server_id: 1 };
+    return {
+      available: true,
+      statuses: new Map(links.map((link) => [link, "valid"] as const)),
+    };
   },
-  resolveLinkStatus: () => "valid" as const,
 }));
 
 // Nitro 自动导入：defineEventHandler 直接返回原函数，便于直接调用
