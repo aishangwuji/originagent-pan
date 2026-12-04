@@ -86,6 +86,13 @@ export default defineNuxtConfig({
             ban: 120,
           },
           {
+            // 全网搜索会并发调用第三方线路，按 IP 收紧频率，超限后短暂封禁
+            path: "/api/other/web_search",
+            max: 20,
+            duration: 60,
+            ban: 60,
+          },
+          {
             path: "/api/novel/search",
             max: 30,
             duration: 60,
