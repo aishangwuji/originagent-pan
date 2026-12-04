@@ -28,8 +28,21 @@ const DISK_TYPE_MAP: Partial<Record<PanFilter, string>> = {
 
 const CHECK_PATH = "/api/check/links";
 const BATCH_SIZE = 10;
-const MAX_ATTEMPTS = 4;
+/** 单批传输失败（404/502/超时等）的重试次数 */
+const MAX_ATTEMPTS = 6;
+/** 返回 uncertainty 的链接再多问一轮，服务端通常有短期缓存，重问很快 */
+const UNCERTAIN_ROUNDS = 1;
+const RETRY_BACKOFF_MS = 250;
 const REQUEST_TIMEOUT_MS = 20_000;
+/** 整个检测过程的总时限，避免后台任务被不可用服务拖住 */
+const TOTAL_TIME_BUDGET_MS = 120_000;
+
+/** 检测服务偶发把请求分到错误后端，带浏览器标识可少触发部分网关拦截 */
+const BROWSER_HEADERS = {
+  Accept: "application/json, text/plain, */*",
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+};
 
 interface CheckResultItem {
   url?: string;
@@ -48,6 +61,21 @@ const mapState = (state?: string): LinkCheckState => {
   return "unknown";
 };
 
+/** 从链接里取出提取码；检测接口支持单独传 password，带上可减少 locked 误判 */
+const PASSWORD_PATTERN = /[?&#](?:pwd|password|passcode)=([^&#]+)/i;
+const extractPassword = (url: string): string | undefined => {
+  const matched = url.match(PASSWORD_PATTERN);
+  if (!matched?.[1]) return undefined;
+  try {
+    return decodeURIComponent(matched[1]);
+  } catch {
+    return matched[1];
+  }
+};
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
 /** 检测服务地址配置在数据库，公开仓库不写真实地址 */
 const getServers = async (): Promise<string[]> => {
   const cfg = await getConfigValues(["link_check_servers"]);
@@ -59,7 +87,7 @@ const getServers = async (): Promise<string[]> => {
 
 const requestBatch = async (
   server: string,
-  items: { disk_type: string; url: string }[],
+  items: { disk_type: string; url: string; password?: string }[],
 ): Promise<CheckResultItem[] | null> => {
   try {
     const res = await axios.post(
@@ -67,7 +95,12 @@ const requestBatch = async (
       { items },
       {
         httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...BROWSER_HEADERS,
+          Origin: server,
+          Referer: `${server}/`,
+        },
         timeout: REQUEST_TIMEOUT_MS,
       },
     );
@@ -78,9 +111,38 @@ const requestBatch = async (
 };
 
 /**
+ * 对一批链接做一次检测，失败按退避重试。
+ * 返回 null 表示这一批所有尝试都失败（服务不可用）。
+ */
+const fetchBatchStates = async (
+  items: { disk_type: string; url: string; password?: string }[],
+  servers: string[],
+  attemptOffset: number,
+  deadline: number,
+): Promise<Map<string, string> | null> => {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    if (Date.now() > deadline) return null;
+    const server = servers[(attemptOffset + attempt) % servers.length]!;
+    const results = await requestBatch(server, items);
+    if (results) {
+      const byUrl = new Map<string, string>();
+      for (const result of results) {
+        const key = normalizeUrl(result.url || result.normalized_url || "");
+        if (key) byUrl.set(key, result.state || "");
+      }
+      return byUrl;
+    }
+    if (attempt < MAX_ATTEMPTS - 1) {
+      await sleep(RETRY_BACKOFF_MS * (attempt + 1));
+    }
+  }
+  return null;
+};
+
+/**
  * 调用第三方链接检测 API（PanSou 兼容实现）。
- * 该服务可能有多套后端并存，偶发 404/5xx，因此逐批重试；
- * 只有明确返回 ok 的链接才会被调用方视为有效。
+ * 该服务的入口存在多后端混布，同一连接随机落到错误路由（404/400），
+ * 因此逐批重试；只有明确返回 ok 的链接才会被调用方视为有效。
  */
 export const checkLinksViaApi = async (
   links: string[],
@@ -92,44 +154,56 @@ export const checkLinksViaApi = async (
     ...new Set(links.map((link) => String(link || "").trim()).filter(Boolean)),
   ];
   const statuses = new Map<string, LinkCheckState>();
+  /** 类型可检测、但这一批传输失败的链接，下一轮继续问 */
+  const retryLater: { disk_type: string; url: string; password?: string }[] = [];
   let available = false;
+  const deadline = Date.now() + TOTAL_TIME_BUDGET_MS;
 
-  for (let i = 0; i < unique.length; i += BATCH_SIZE) {
-    const batch = unique.slice(i, i + BATCH_SIZE);
-
-    // 无法映射到检测接口支持的类型，直接标记未知，不发给服务
-    const items: { disk_type: string; url: string }[] = [];
-    for (const url of batch) {
-      const diskType = DISK_TYPE_MAP[getStorageType(url)];
-      if (!diskType) {
-        statuses.set(url, "unknown");
-        continue;
-      }
-      items.push({ disk_type: diskType, url });
-    }
-    if (items.length === 0) continue;
-
-    let results: CheckResultItem[] | null = null;
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-      const server = servers[(i + attempt) % servers.length]!;
-      results = await requestBatch(server, items);
-      if (results) break;
-    }
-
-    if (!results) continue;
-    available = true;
-
-    const byUrl = new Map<string, string>();
-    for (const result of results) {
-      const key = normalizeUrl(result.url || result.normalized_url || "");
-      if (key) byUrl.set(key, result.state || "");
-    }
-    for (const item of items) {
-      statuses.set(
-        item.url,
-        mapState(byUrl.get(normalizeUrl(item.url))),
+  const runRound = async (
+    pending: { disk_type: string; url: string; password?: string }[],
+    round: number,
+  ): Promise<void> => {
+    for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+      if (Date.now() > deadline) return;
+      const batch = pending.slice(i, i + BATCH_SIZE);
+      const byUrl = await fetchBatchStates(
+        batch,
+        servers,
+        i + round * BATCH_SIZE,
+        deadline,
       );
+      if (!byUrl) continue;
+      available = true;
+      for (const item of batch) {
+        const raw = byUrl.get(normalizeUrl(item.url));
+        statuses.set(item.url, mapState(raw));
+        // unsupported 是服务端明确表态，重问没有意义；只重问不确定/缺失的
+        if (round < UNCERTAIN_ROUNDS && (raw === undefined || raw === "uncertain")) {
+          retryLater.push(item);
+        }
+      }
     }
+  };
+
+  // 第一轮：按类型分流，无法映射类型的不发请求
+  const firstRound: { disk_type: string; url: string; password?: string }[] = [];
+  for (const url of unique) {
+    const diskType = DISK_TYPE_MAP[getStorageType(url)];
+    if (!diskType) {
+      statuses.set(url, "unknown");
+      continue;
+    }
+    const password = extractPassword(url);
+    firstRound.push(password ? { disk_type: diskType, url, password } : { disk_type: diskType, url });
+  }
+  await runRound(firstRound, 0);
+
+  // 对「类型支持但结果不确定/整批传输失败」的链接再问一轮
+  const secondRound = retryLater.filter(
+    (item) => statuses.get(item.url) !== "valid" && statuses.get(item.url) !== "invalid",
+  );
+  if (secondRound.length > 0) {
+    await runRound(secondRound, 1);
   }
 
   return { available, statuses };

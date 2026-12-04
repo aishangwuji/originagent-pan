@@ -110,7 +110,61 @@ describe("第三方链接检测", () => {
 
     const outcome = await checkLinksViaApi(["https://pan.quark.cn/s/ok"]);
 
-    expect(postMock).toHaveBeenCalledTimes(4);
+    expect(postMock).toHaveBeenCalledTimes(6);
     expect(outcome?.available).toBe(false);
+  });
+
+  it("uncertain 结果会再问一轮，变为 ok 则判定有效", async () => {
+    postMock
+      .mockResolvedValueOnce({
+        data: {
+          results: [{ url: "https://pan.quark.cn/s/ok", state: "uncertain" }],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { results: [{ url: "https://pan.quark.cn/s/ok", state: "ok" }] },
+      });
+
+    const outcome = await checkLinksViaApi(["https://pan.quark.cn/s/ok"]);
+
+    expect(postMock).toHaveBeenCalledTimes(2);
+    expect(outcome?.available).toBe(true);
+    expect(outcome?.statuses.get("https://pan.quark.cn/s/ok")).toBe("valid");
+  });
+
+  it("unsupported 是明确表态，不做二次询问", async () => {
+    postMock.mockResolvedValue({
+      data: {
+        results: [{ url: "https://pan.quark.cn/s/nope", state: "unsupported" }],
+      },
+    });
+
+    const outcome = await checkLinksViaApi(["https://pan.quark.cn/s/nope"]);
+
+    expect(postMock).toHaveBeenCalledTimes(1);
+    expect(outcome?.statuses.get("https://pan.quark.cn/s/nope")).toBe("unknown");
+  });
+
+  it("链接里自带的提取码会作为 password 一并提交", async () => {
+    postMock.mockResolvedValue({
+      data: {
+        results: [
+          { url: "https://pan.baidu.com/s/abc?pwd=1234", state: "ok" },
+        ],
+      },
+    });
+
+    await checkLinksViaApi(["https://pan.baidu.com/s/abc?pwd=1234"]);
+
+    const items = postMock.mock.calls[0]?.[1]?.items as {
+      disk_type: string;
+      url: string;
+      password?: string;
+    }[];
+    expect(items[0]).toEqual({
+      disk_type: "baidu",
+      url: "https://pan.baidu.com/s/abc?pwd=1234",
+      password: "1234",
+    });
   });
 });
