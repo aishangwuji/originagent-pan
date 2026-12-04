@@ -25,11 +25,13 @@ WHERE EXISTS (
     AND (k."lastSeenAt", k.id) > (s."lastSeenAt", s.id)
 );
 
-ALTER TABLE "SearchArchive" DROP CONSTRAINT "SearchArchive_keyword_urlHash_key";
+DROP INDEX "SearchArchive_keyword_urlHash_key";
 DROP INDEX "SearchArchive_keyword_status_lastSeenAt_idx";
 
 CREATE UNIQUE INDEX "SearchArchive_urlHash_key" ON "SearchArchive"("urlHash");
 CREATE INDEX "SearchArchive_keywords_idx" ON "SearchArchive" USING GIN ("keywords");
 CREATE INDEX "SearchArchive_status_lastSeenAt_idx" ON "SearchArchive"("status", "lastSeenAt");
+
+ALTER TABLE "SearchArchive" DROP COLUMN "keyword";
 
 ALTER TABLE "SearchArchive" DROP COLUMN "keyword";
