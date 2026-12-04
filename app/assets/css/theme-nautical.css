@@ -983,6 +983,13 @@ a:not(.nautical-btn):hover {
 .admin-shell {
   position: relative;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 内容不足一屏时页尾贴底，避免表格下方留下大片空白 */
+.admin-shell > .nautical-footer {
+  margin-top: auto;
 }
 
 .nautical-admin-header {
