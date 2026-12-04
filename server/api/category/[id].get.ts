@@ -3,8 +3,8 @@ import { getStorageType } from "#shared/utils";
 import { truncateString } from "#server/utils/source";
 import { TREE_MAX_LINE } from "#server/lib/const";
 
-// 分页最大页数
-const MAX_PAGE = 100;
+// 分页最大页数：默认 20 条/页时最多覆盖 1 万条资源
+const MAX_PAGE = 500;
 
 export default defineCachedEventHandler(
   async (event) => {
@@ -50,7 +50,8 @@ export default defineCachedEventHandler(
           }),
       prisma.source.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        // 批量导入的 createdAt 相同，必须补 id 兜底，否则翻页顺序不稳定
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip,
         take: pageSize,
         select: {
