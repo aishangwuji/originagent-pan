@@ -85,7 +85,7 @@ describe("归档键与去重", () => {
 });
 
 describe("写入归档", () => {
-  it("同一分享只写一次，并回填热度淘汰", async () => {
+  it("同一分享只写一次，归档不按关键词截断", async () => {
     await archiveSearchResults("你的名字", [
       {
         title: "A",
@@ -111,9 +111,7 @@ describe("写入归档", () => {
     const first = db.searchArchive.upsert.mock.calls[0]![0];
     expect(first.where.keyword_urlHash.keyword).toBe("你的名字");
     expect(first.create.panType).toBe("quark");
-    expect(db.searchArchive.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 60 }),
-    );
+    expect(db.searchArchive.deleteMany).not.toHaveBeenCalled();
   });
 
   it("归档失败只降级记录，不影响调用方", async () => {

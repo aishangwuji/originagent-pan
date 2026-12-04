@@ -4,8 +4,6 @@ import { checkLinkStatuses } from "#server/lib/pan-check";
 
 /** 单次最多向用户回放多少条归档结果 */
 export const ARCHIVE_SERVE_LIMIT = 40;
-/** 每个关键词最多保留的归档条数，超出的按热度淘汰 */
-export const ARCHIVE_MAX_PER_KEYWORD = 60;
 
 const TITLE_MAX = 500;
 const KEYWORD_MAX = 64;
@@ -181,20 +179,6 @@ const upsertBatch = async (
   return failed;
 };
 
-/** 淘汰超出上限的低热度归档 */
-const trimKeyword = async (keyword: string): Promise<void> => {
-  const stale = await prisma.searchArchive.findMany({
-    where: { keyword },
-    orderBy: [{ hitCount: "desc" }, { lastSeenAt: "desc" }],
-    skip: ARCHIVE_MAX_PER_KEYWORD,
-    select: { id: true },
-  });
-  if (stale.length === 0) return;
-  await prisma.searchArchive.deleteMany({
-    where: { id: { in: stale.map((row) => row.id) } },
-  });
-};
-
 /**
  * 把一次网络搜索的结果异步沉淀下来。
  * 失败只记录日志，绝不影响已经发给用户的结果。
@@ -266,7 +250,6 @@ export const archiveSearchResults = async (
     if (failed > 0) {
       console.warn(`[搜索归档] ${term} 写入失败 ${failed}/${valid.length}`);
     }
-    await trimKeyword(term);
   } catch (err) {
     console.warn(`[搜索归档] ${term} 归档异常：`, err);
   }
