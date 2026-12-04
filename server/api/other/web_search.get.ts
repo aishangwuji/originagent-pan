@@ -1,6 +1,7 @@
 import { webSearchConcurrent } from "#server/lib/webSearch";
 import type { WebSearchResult } from "#server/lib/webSearch";
 import {
+  ARCHIVE_SKIP_NETWORK_THRESHOLD,
   archiveSearchResults,
   getArchivedResults,
   normalizeKeyword,
@@ -82,28 +83,31 @@ export default defineEventHandler(async (event) => {
   }
   touchArchived(archived.map((row) => row.id));
 
-  // 归档只负责让用户先看到历史结果；第三方线路始终再跑一轮，避免归档陈旧或缺项
+  // 归档命中足够多时直接展示归档，不再消耗第三方线路
+  const useArchiveOnly = archived.length > ARCHIVE_SKIP_NETWORK_THRESHOLD;
   const collected: WebSearchResult[] = [];
 
   try {
-    // 使用并发搜索，实时返回结果
-    await webSearchConcurrent(
-      keyword,
-      (results) => {
-        // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
-        const filteredItems = filterSearchResults(
-          results,
-          automaton_websearch_filter_keywords,
-        );
-        if (filteredItems.length === 0) return [];
+    if (!useArchiveOnly) {
+      // 使用并发搜索，实时返回结果
+      await webSearchConcurrent(
+        keyword,
+        (results) => {
+          // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
+          const filteredItems = filterSearchResults(
+            results,
+            automaton_websearch_filter_keywords,
+          );
+          if (filteredItems.length === 0) return [];
 
-        // 每个搜索源完成后立即发送结果
-        for (const item of filteredItems) {
-          if (deliver(item)) collected.push(item);
-        }
-      },
-      controller.signal,
-    );
+          // 每个搜索源完成后立即发送结果
+          for (const item of filteredItems) {
+            if (deliver(item)) collected.push(item);
+          }
+        },
+        controller.signal,
+      );
+    }
 
     send({ type: "done", count: sentCount });
   } catch (err: any) {
