@@ -584,7 +584,7 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
         </UBadge>
       </template>
       <template #name-cell="{ row }">
-        <span class="text-white">{{ row.original.name }}</span>
+        <span class="text-highlighted">{{ row.original.name }}</span>
       </template>
       <template #url-cell="{ row }">
         <span
