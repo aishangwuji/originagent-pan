@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { prisma } from "#server/lib/prisma";
+import { checkLinkStatuses } from "#server/lib/pan-check";
 
 /** 单次最多向用户回放多少条归档结果 */
 export const ARCHIVE_SERVE_LIMIT = 40;
@@ -224,12 +225,59 @@ export const archiveSearchResults = async (
     if (!key || !item.title || !item.url) continue;
     if (!unique.has(key)) unique.set(key, item);
   }
-  if (unique.size === 0) return;
+
+  // 只归档可核验的网盘分享：磁力与未知站点无法判断有效性，不落库
+  const candidates = Array.from(unique.entries())
+    .filter(([key]) => !key.startsWith("url:") && !key.startsWith("magnet:"))
+    .map(([key, item]) => ({ item, urlHash: sha1(key) }));
+  if (candidates.length === 0) return;
+
+  // 同一分享可能已在其他关键词下验证过，直接复用结果，避免重复检测
+  let knownValid = new Set<string>();
+  try {
+    const rows = await prisma.searchArchive.findMany({
+      where: {
+        urlHash: { in: candidates.map((candidate) => candidate.urlHash) },
+        status: 1,
+      },
+      select: { urlHash: true },
+    });
+    knownValid = new Set(rows.map((row) => row.urlHash));
+  } catch (err) {
+    console.warn("[搜索归档] 查询已归档链接失败：", err);
+  }
+
+  const unchecked = candidates.filter(
+    (candidate) => !knownValid.has(candidate.urlHash),
+  );
+  const outcome = await checkLinkStatuses(
+    unchecked.map((candidate) => candidate.item.url.trim()),
+  );
+  if (!outcome.available) {
+    console.warn(`[搜索归档] ${term} PanCheck 不可用，本轮不落库`);
+    return;
+  }
+
+  // 只有明确有效的链接才写库
+  const valid = candidates.filter(
+    (candidate) =>
+      knownValid.has(candidate.urlHash) ||
+      outcome.statuses.get(candidate.item.url.trim()) === "valid",
+  );
+  if (valid.length < candidates.length) {
+    console.warn(
+      `[搜索归档] ${term} 跳过无效/未确认链接 ${candidates.length - valid.length}/${candidates.length}`,
+    );
+  }
+  if (valid.length === 0) return;
 
   try {
-    const failed = await upsertBatch(term, Array.from(unique.values()));
+    const failed = await upsertBatch(
+      term,
+      valid.map((candidate) => candidate.item),
+    );
     if (failed > 0) {
-      console.warn(`[搜索归档] ${term} 写入失败 ${failed}/${unique.size}`);
+      console.warn(`[搜索归档] ${term} 写入失败 ${failed}/${valid.length}`);
     }
     await trimKeyword(term);
   } catch (err) {

@@ -78,6 +78,45 @@ const getPanCheckServers = async (): Promise<string[]> => {
   return cfg.pancheck_servers.split("\n").filter((s: string) => s.length > 0);
 };
 
+/** 单次提交给 PanCheck 的链接数，避免一次请求过大 */
+const CHECK_BATCH_SIZE = 10;
+
+export interface LinkCheckOutcome {
+  /** 是否至少有一批检测真正跑成功；服务未配置或全部失败时为 false */
+  available: boolean;
+  statuses: Map<string, PanCheckLinkStatus>;
+}
+
+/**
+ * 批量检测链接有效性，供服务端内部（如归档）使用。
+ * 服务未配置或全部批次失败时返回 available=false，调用方应放弃写入。
+ */
+export const checkLinkStatuses = async (
+  links: string[],
+): Promise<LinkCheckOutcome> => {
+  const statuses = new Map<string, PanCheckLinkStatus>();
+  const unique = [
+    ...new Set(links.map((link) => String(link || "").trim()).filter(Boolean)),
+  ];
+  if (unique.length === 0) return { available: true, statuses };
+
+  const servers = await getPanCheckServers();
+  if (servers.length === 0) return { available: false, statuses };
+
+  let succeeded = false;
+  for (let i = 0; i < unique.length; i += CHECK_BATCH_SIZE) {
+    const batch = unique.slice(i, i + CHECK_BATCH_SIZE);
+    const result = await submitCheckRequest(batch);
+    if (!result) continue;
+    succeeded = true;
+    for (const link of batch) {
+      statuses.set(link, resolveLinkStatus(link, result));
+    }
+  }
+
+  return { available: succeeded, statuses };
+};
+
 /**
  * 提交检测请求，PanCheck 会同步完成检测并直接返回结果
  */

@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db } = vi.hoisted(() => ({
+const { db, checkMock } = vi.hoisted(() => ({
   db: {
     searchArchive: {
       findMany: vi.fn(),
@@ -9,9 +10,11 @@ const { db } = vi.hoisted(() => ({
       deleteMany: vi.fn(),
     },
   },
+  checkMock: vi.fn(),
 }));
 
 vi.mock("#server/lib/prisma", () => ({ prisma: db }));
+vi.mock("#server/lib/pan-check", () => ({ checkLinkStatuses: checkMock }));
 
 import {
   archiveSearchResults,
@@ -31,6 +34,11 @@ beforeEach(() => {
   db.searchArchive.upsert.mockResolvedValue({});
   db.searchArchive.updateMany.mockResolvedValue({ count: 0 });
   db.searchArchive.deleteMany.mockResolvedValue({ count: 0 });
+  checkMock.mockReset();
+  checkMock.mockImplementation(async (links: string[]) => ({
+    available: true,
+    statuses: new Map(links.map((link) => [link, "valid"])),
+  }));
 });
 
 describe("归档键与去重", () => {
@@ -138,6 +146,95 @@ describe("写入归档", () => {
   it("空关键词或空结果直接跳过", async () => {
     await archiveSearchResults("", []);
     expect(db.searchArchive.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("落库前有效性检测", () => {
+  it("只写明确有效的链接，磁力与未知站点不参与检测", async () => {
+    checkMock.mockResolvedValue({
+      available: true,
+      statuses: new Map([
+        ["https://pan.quark.cn/s/good", "valid"],
+        ["https://pan.quark.cn/s/bad", "invalid"],
+      ]),
+    });
+
+    await archiveSearchResults("k", [
+      {
+        title: "有效",
+        url: "https://pan.quark.cn/s/good",
+        source: "s",
+        type: "quark",
+      },
+      {
+        title: "失效",
+        url: "https://pan.quark.cn/s/bad",
+        source: "s",
+        type: "quark",
+      },
+      {
+        title: "磁力",
+        url: "magnet:?xt=urn:btih:abcdef123456",
+        source: "s",
+        type: "magnet",
+      },
+      {
+        title: "未知站点",
+        url: "https://example.com/download/1",
+        source: "s",
+        type: "other",
+      },
+    ]);
+
+    expect(checkMock).toHaveBeenCalledTimes(1);
+    expect(checkMock.mock.calls[0]![0]).toEqual([
+      "https://pan.quark.cn/s/good",
+      "https://pan.quark.cn/s/bad",
+    ]);
+    expect(db.searchArchive.upsert).toHaveBeenCalledTimes(1);
+    expect(db.searchArchive.upsert.mock.calls[0]![0].create.title).toBe("有效");
+  });
+
+  it("检测服务不可用时不落库", async () => {
+    checkMock.mockResolvedValue({ available: false, statuses: new Map() });
+
+    await archiveSearchResults("k", [
+      {
+        title: "A",
+        url: "https://pan.quark.cn/s/a",
+        source: "s",
+        type: "quark",
+      },
+    ]);
+
+    expect(db.searchArchive.upsert).not.toHaveBeenCalled();
+  });
+
+  it("其他关键词下已验证过的分享直接复用，不重复检测", async () => {
+    const knownHash = createHash("sha1").update("quark:known").digest("hex");
+    db.searchArchive.findMany.mockResolvedValueOnce([
+      { urlHash: knownHash },
+    ]);
+
+    await archiveSearchResults("k", [
+      {
+        title: "已知有效",
+        url: "https://pan.quark.cn/s/known",
+        source: "s",
+        type: "quark",
+      },
+      {
+        title: "待检测",
+        url: "https://pan.quark.cn/s/new",
+        source: "s",
+        type: "quark",
+      },
+    ]);
+
+    expect(checkMock.mock.calls[0]![0]).toEqual([
+      "https://pan.quark.cn/s/new",
+    ]);
+    expect(db.searchArchive.upsert).toHaveBeenCalledTimes(2);
   });
 });
 
