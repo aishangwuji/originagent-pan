@@ -2,9 +2,8 @@
  * 搜索线路统一入口
  *
  * 外部只需要 import { runProviderSearch, listProviders, hasProvider }。
- * 注意：本模块会触发 providers 的注册副作用，请勿绕过它直接 import registry。
+ * 内置线路的注册由 registry 自己完成，请勿绕过本模块直接 import registry。
  */
-import "./providers";
 import { getProvider } from "./registry";
 import { getStorageType } from "#shared/utils";
 import type { RawSearchResult, SearchConfig } from "./types";

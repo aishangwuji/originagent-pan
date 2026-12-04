@@ -8,13 +8,8 @@
  * 只做配置就能接的站点（JSON / SSE / 二次换链）不需要加这里，
  * 直接用内置的 api 类型即可。
  */
-import { registerProvider } from "../registry";
 import { apiProvider } from "./api";
 import { htmlProvider } from "./html";
 import { pansouProvider } from "./pansou";
 
 export const ALL_PROVIDERS = [apiProvider, htmlProvider, pansouProvider];
-
-for (const provider of ALL_PROVIDERS) {
-  registerProvider(provider);
-}

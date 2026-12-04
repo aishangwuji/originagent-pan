@@ -1,3 +1,4 @@
+import { ALL_PROVIDERS } from "./providers";
 import type { ProviderMeta, SearchProvider } from "./types";
 
 const registry = new Map<string, SearchProvider>();
@@ -11,6 +12,11 @@ export const registerProvider = (provider: SearchProvider): void => {
   }
   registry.set(key, provider);
 };
+
+// 由注册表显式引用 providers，普通「仅副作用导入」在生产构建里会被摇树掉
+for (const provider of ALL_PROVIDERS) {
+  registerProvider(provider);
+}
 
 /** 按 key 取 provider；未知类型回落到通用 API 线路，兼容历史配置 */
 export const getProvider = (key?: string | null): SearchProvider => {
