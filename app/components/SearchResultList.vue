@@ -33,7 +33,8 @@ const emit = defineEmits<{
 }>();
 
 const results = ref<WebSearchResult[]>([]);
-const searching = ref(false);
+// 服务端渲染时先按「正在搜索」呈现，避免首屏先闪一下「没有找到」再变加载中
+const searching = ref(!props.disabled && Boolean(props.keyword.trim()));
 const error = ref("");
 
 const {
