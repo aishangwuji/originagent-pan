@@ -3,13 +3,11 @@ import {
   CircleSlash,
   RotateCcw,
   ArrowRight,
-  Folder,
   AlertTriangle,
   Filter,
 } from "@lucide/vue";
-import WebSearchResults from "~/components/WebSearchResults.vue";
-import type { WebSearchResult } from "~/components/WebSearchResults.vue";
-import LocalResourceItem from "~/components/LocalResourceItem.vue";
+import SearchResultList from "~/components/SearchResultList.vue";
+import type { WebSearchResult } from "~/components/SearchResultList.vue";
 import { type ISourceItem } from "#shared/type";
 import {
   RESOURCE_FILE_TYPE_OPTIONS,
@@ -50,15 +48,10 @@ bindFetching([modalFetching, treeModalLoading]);
 const openTreeModal = async ({
   item,
   type,
-}:
-  | {
-      item: ISourceItem;
-      type: "id";
-    }
-  | {
-      item: WebSearchResult;
-      type: "url";
-    }) => {
+}: {
+  item: ISourceItem | WebSearchResult;
+  type: "id" | "url";
+}) => {
   treeModalTitle.value = item.title || "";
   treeModalContent.value = "";
   treeModalError.value = "";
@@ -69,7 +62,7 @@ const openTreeModal = async ({
     const query =
       type === "id"
         ? `id=${(item as ISourceItem).id}`
-        : `url=${encodeURIComponent(item.url)}`;
+        : `url=${encodeURIComponent((item as WebSearchResult).url)}`;
     const res = await captchaFetch(`/api/source/tree?${query}`);
     const data = await res.json();
     if (res.ok && data.success) {
@@ -95,15 +88,10 @@ const setModalLoading = (title: string) => {
 const openModal = async ({
   item,
   type,
-}:
-  | {
-      item: ISourceItem;
-      type: "id";
-    }
-  | {
-      item: WebSearchResult;
-      type: "url";
-    }) => {
+}: {
+  item: ISourceItem | WebSearchResult;
+  type: "id" | "url";
+}) => {
   setModalLoading(item.title || "");
 
   try {
@@ -111,7 +99,9 @@ const openModal = async ({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
-        type === "url" ? { url: item.url } : { id: item.id },
+        type === "url"
+          ? { url: (item as WebSearchResult).url }
+          : { id: (item as ISourceItem).id },
       ),
     });
     const data = await res.json();
@@ -478,25 +468,19 @@ const goToPage = (page: number) => {
 
 const skeletonList = Array.from({ length: 4 });
 
-const { registerItems, getCheckStatus, stopPanCheck, vPanCheck } =
-  usePanCheck();
-
-watch(
-  [results],
-  () => {
-    if (import.meta.client) {
-      stopPanCheck();
-      if (!isMusic.value && results.value.length > 0) {
-        const ids = (results.value as ISourceItem[])
-          // 不进行检测的类型
-          .filter(({ type }) => !["magnet", "guangya", "139"].includes(type))
-          .map((item) => item.id);
-        // 仅注册，元素滚入视口后才真正发起检测
-        registerItems(ids);
-      }
-    }
-  },
-  { immediate: true },
+/** 本地库可展示的网盘类型；189 / 123 / 115 只出现在全网结果里 */
+const LOCAL_PAN_FILTERS = [
+  "all",
+  "quark",
+  "baidu",
+  "uc",
+  "xunlei",
+  "ali",
+  "guangya",
+  "139",
+];
+const showLocalResults = computed(() =>
+  LOCAL_PAN_FILTERS.includes(panFilter.value),
 );
 </script>
 
@@ -596,9 +580,16 @@ watch(
       </div>
 
       <div v-else-if="searchKeyword" class="space-y-2">
-        <h2 v-if="results.length > 0" class="text-muted text-sm mb-3">
+        <h2 v-if="isMusic && results.length > 0" class="text-muted text-sm mb-3">
           搜索"<span class="text-primary-400">{{ searchKeyword }}</span
-          >"找到 {{ total }} {{ isMusic ? "首歌曲" : "个资源" }}
+          >"找到 {{ total }} 首歌曲
+          <span v-if="totalPages > 1" class="ml-2"
+            >（第 {{ currentPage }} / {{ totalPages }} 页）</span
+          >
+        </h2>
+        <h2 v-else-if="!isMusic" class="text-muted text-sm mb-3">
+          搜索"<span class="text-primary-400">{{ searchKeyword }}</span
+          >"的结果
           <span v-if="totalPages > 1" class="ml-2"
             >（第 {{ currentPage }} / {{ totalPages }} 页）</span
           >
@@ -775,60 +766,16 @@ watch(
             </div>
           </template>
 
-          <template
-            v-if="
-              [
-                'all',
-                'quark',
-                'baidu',
-                'uc',
-                'xunlei',
-                'ali',
-                'guangya',
-                '139',
-              ].includes(panFilter)
-            "
-          >
-            <div v-if="currentPage === 1" class="flex items-center gap-2 my-3">
-              <Folder class="size-4 text-primary" />
-              <h2 class="text-muted text-sm">本地资源</h2>
-            </div>
-            <template v-if="results.length > 0">
-              <LocalResourceItem
-                v-for="entry in highlightedResults"
-                :key="entry.item.id"
-                v-pan-check="entry.item.id"
-                :item="entry.item"
-                :check-status="getCheckStatus(entry.item.id)"
-                :highlight-html="entry.titleHtml"
-                :highlight-menu="entry.menuHtml"
-                @open-tree="openTreeModal({ item: entry.item, type: 'id' })"
-                @open-modal="openModal({ item: entry.item, type: 'id' })"
-              />
-            </template>
-            <template v-else>
-              <div class="text-center py-20">
-                <div
-                  class="size-20 bg-elevated rounded-full flex items-center justify-center mx-auto mb-4"
-                  aria-hidden="true"
-                >
-                  <CircleSlash />
-                </div>
-                <p class="text-muted">本地搜索暂无结果</p>
-              </div>
-            </template>
-          </template>
-
-          <template v-if="currentPage === 1">
-            <WebSearchResults
-              :keyword="searchKeyword"
-              :disabled="isMusic"
-              :highlight-html="highlight"
-              :filter="panFilter"
-              @open-tree="(item) => openTreeModal({ item, type: 'url' })"
-              @open-modal="(item) => openModal({ item, type: 'url' })"
-            />
-          </template>
+          <SearchResultList
+            :keyword="searchKeyword"
+            :disabled="isMusic || currentPage !== 1"
+            :highlight-html="highlight"
+            :filter="panFilter"
+            :local-items="showLocalResults ? highlightedResults : []"
+            :local-loading="loading"
+            @open-tree="openTreeModal"
+            @open-modal="openModal"
+          />
         </template>
 
         <Pagination
