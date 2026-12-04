@@ -548,7 +548,12 @@ export const apiProvider: SearchProvider = {
       Object.entries(fixed).filter(([key]) => !CONTROL_KEYS.has(key)),
     ) as Record<string, unknown>;
 
-    const vars = { keyword, kw: keyword };
+    const vars = {
+      keyword,
+      kw: keyword,
+      // 部分站点要求带毫秒时间戳做防缓存参数
+      extra: { ts: Date.now(), timestamp: Date.now() },
+    };
     const url = interpolateString(resolveEnvRefs(config.url), vars);
     const params = interpolate(requestParams, vars) as Record<string, unknown>;
     const baseHeaders = buildBaseHeaders(
