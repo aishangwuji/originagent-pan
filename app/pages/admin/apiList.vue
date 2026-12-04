@@ -15,7 +15,7 @@ useSeoMeta({
 interface ApiItem {
   id: string;
   name: string;
-  type: "api" | "html" | "pansou";
+  type: string;
   url: string;
   method: string;
   headers: string;
@@ -33,6 +33,19 @@ interface ApiItem {
   updatedAt: string;
 }
 
+interface ProviderMeta {
+  key: string;
+  label: string;
+  description: string;
+  configMode: "json" | "html";
+}
+
+const DEFAULT_PROVIDERS: ProviderMeta[] = [
+  { key: "api", label: "API接口", description: "", configMode: "json" },
+  { key: "pansou", label: "PanSou", description: "", configMode: "json" },
+  { key: "html", label: "网页爬虫", description: "", configMode: "html" },
+];
+
 const columns: TableColumn<ApiItem>[] = [
   { id: "type", accessorKey: "type", header: "类型" },
   { id: "name", accessorKey: "name", header: "线路名称" },
@@ -44,7 +57,7 @@ const columns: TableColumn<ApiItem>[] = [
     id: "actions",
     header: "操作",
     meta: {
-      class: { th: "w-32", td: "" },
+      class: { th: "w-44", td: "" },
     },
   },
 ];
@@ -53,6 +66,7 @@ const router = useRouter();
 const route = useRoute();
 
 const apis = ref<ApiItem[]>([]);
+const providers = ref<ProviderMeta[]>(DEFAULT_PROVIDERS);
 const currentPage = ref(1);
 const totalPages = ref(1);
 const total = ref(0);
@@ -63,7 +77,7 @@ const isEdit = ref(false);
 const editId = ref("");
 const form = ref({
   name: "",
-  type: "api" as "api" | "html" | "pansou",
+  type: "api",
   url: "",
   method: "GET",
   headers: "",
@@ -112,6 +126,37 @@ const panSouImageProxy = computed({
   },
 });
 
+const providerItems = computed(() =>
+  providers.value.map((provider) => ({
+    label: provider.label,
+    value: provider.key,
+  })),
+);
+
+const activeProvider = computed(() =>
+  providers.value.find((provider) => provider.key === form.value.type),
+);
+
+const isJsonMode = computed(
+  () => (activeProvider.value?.configMode || "json") === "json",
+);
+
+const isPansou = computed(() => form.value.type === "pansou");
+
+const loadProviders = async () => {
+  try {
+    const data = await get("/api/admin/apiList/providers");
+    const list = Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data)
+        ? data
+        : [];
+    if (list.length) providers.value = list;
+  } catch {
+    providers.value = DEFAULT_PROVIDERS;
+  }
+};
+
 const loadApis = async () => {
   let url = `/api/admin/apiList?page=${currentPage.value}&pageSize=20`;
   if (keyword.value) {
@@ -126,7 +171,7 @@ const loadApis = async () => {
 onMounted(async () => {
   currentPage.value = Math.max(1, parseInt(route.query.page as string) || 1);
   keyword.value = (route.query.q as string) || "";
-  await loadApis();
+  await Promise.all([loadProviders(), loadApis()]);
 });
 
 const resetForm = () => {
@@ -161,7 +206,30 @@ const openEdit = (item: ApiItem) => {
   editId.value = item.id;
   form.value = {
     name: item.name,
-    type: item.type as "api" | "html",
+    type: item.type,
+    url: item.url,
+    method: item.method || "GET",
+    headers: item.headers || "{}",
+    fixed_params: item.fixed_params || "{}",
+    field_map: item.field_map || "{}",
+    count: item.count || 10,
+    html_item: item.html_item || "",
+    html_title: item.html_title || "",
+    html_url: item.html_url || 0,
+    html_type: item.html_type || "",
+    html_url2: item.html_url2 || "",
+    weight: item.weight || 0,
+    status: item.status ?? 1,
+  };
+  showModal.value = true;
+};
+
+const cloneApi = (item: ApiItem) => {
+  isEdit.value = false;
+  editId.value = "";
+  form.value = {
+    name: `${item.name} 副本`,
+    type: item.type,
     url: item.url,
     method: item.method || "GET",
     headers: item.headers || "{}",
@@ -274,11 +342,8 @@ const search = async () => {
   await goToPage(1);
 };
 
-const typeLabel = (type: string) => {
-  if (type === "api") return "API接口";
-  if (type === "pansou") return "PanSou";
-  return "网页爬虫";
-};
+const typeLabel = (type: string) =>
+  providers.value.find((provider) => provider.key === type)?.label || type;
 const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
 </script>
 
@@ -371,6 +436,16 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
             variant="ghost"
             square
             size="sm"
+            icon="i-lucide-copy"
+            title="复制为模板"
+            aria-label="复制为模板"
+            @click="cloneApi(row.original)"
+          />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            square
+            size="sm"
             icon="i-lucide-pencil"
             title="编辑"
             aria-label="编辑"
@@ -440,11 +515,7 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
               id="api-type"
               v-model="form.type"
               value-key="value"
-              :items="[
-                { label: 'API接口', value: 'api' },
-                { label: 'PanSou', value: 'pansou' },
-                { label: '网页爬虫', value: 'html' },
-              ]"
+              :items="providerItems"
               class="w-full"
             />
           </div>
@@ -463,7 +534,7 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
           />
         </div>
 
-        <template v-if="form.type === 'api' || form.type === 'pansou'">
+        <template v-if="isJsonMode">
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="block text-color-400 text-sm mb-1" for="api-method"
@@ -525,7 +596,7 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
             </div>
           </template>
 
-          <template v-if="form.type === 'api'">
+          <template v-if="!isPansou">
             <div>
               <label class="block text-color-400 text-sm mb-1" for="api-headers"
                 >请求头 (JSON)</label

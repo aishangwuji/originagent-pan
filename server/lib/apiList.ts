@@ -26,7 +26,18 @@ export interface ApiListBody {
   status: number;
 }
 
-const API_LIST_TYPES = ["api", "html", "pansou"];
+/**
+ * 线路类型 key 的格式约束。
+ *
+ * 类型由搜索线路插件注册表决定（见 server/lib/search），这里不写死白名单：
+ * 新增 provider 不需要改本文件；具体是否存在由管理端接口校验。
+ */
+const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
+
+const normalizeType = (value: unknown): string => {
+  const key = String(value || "").trim().toLowerCase();
+  return TYPE_KEY_PATTERN.test(key) ? key : "api";
+};
 
 const parseJson = (value: unknown, fallback: unknown = {}) => {
   if (!value) return fallback;
@@ -41,7 +52,7 @@ const parseJson = (value: unknown, fallback: unknown = {}) => {
 /** 把前端提交的线路配置规范化为 Prisma 可写的形状 */
 export const normalizeApiListBody = (body: Record<string, any>): ApiListBody => ({
   name: String(body.name || "").trim(),
-  type: API_LIST_TYPES.includes(body.type) ? body.type : "api",
+  type: normalizeType(body.type),
   url: String(body.url || "").trim(),
   method: String(body.method || "GET").toUpperCase(),
   headers: JSON.stringify(parseJson(body.headers)),

@@ -44,10 +44,16 @@ describe("normalizeApiListBody", () => {
     expect(data.url).toBe("");
   });
 
-  it("未知 type 回落 api，合法 type 保留", () => {
+  it("合法 type key 保留并统一小写，非法格式回落 api", () => {
     expect(normalizeApiListBody({ type: "pansou" }).type).toBe("pansou");
     expect(normalizeApiListBody({ type: "html" }).type).toBe("html");
-    expect(normalizeApiListBody({ type: "hacker" }).type).toBe("api");
+    expect(normalizeApiListBody({ type: "My-Custom_1" }).type).toBe(
+      "my-custom_1",
+    );
+    // 具体 provider 是否存在由管理端接口校验，这里只兜住格式非法的情况
+    expect(normalizeApiListBody({ type: "not a type" }).type).toBe("api");
+    expect(normalizeApiListBody({ type: "9abc" }).type).toBe("api");
+    expect(normalizeApiListBody({ type: "" }).type).toBe("api");
   });
 
   it("method 统一大写", () => {

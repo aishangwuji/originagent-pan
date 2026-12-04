@@ -33,6 +33,10 @@ export default defineEventHandler(async (event) => {
   const nodeRes = event.node.res;
   nodeRes.statusCode = 200;
 
+  // 浏览器断开时立即取消下游线路，避免继续空转消耗第三方额度
+  const controller = new AbortController();
+  event.node.req.on("close", () => controller.abort());
+
   const send = (data: any) => {
     nodeRes.write(`data: ${JSON.stringify(data)}\n\n`);
   };
@@ -41,20 +45,24 @@ export default defineEventHandler(async (event) => {
 
   try {
     // 使用并发搜索，实时返回结果
-    const totalCount = await webSearchConcurrent(keyword, (results) => {
-      // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
-      const filteredItems = filterSearchResults(
-        results,
-        automaton_websearch_filter_keywords,
-      );
-      if (filteredItems.length === 0) return [];
-      results = filteredItems;
+    const totalCount = await webSearchConcurrent(
+      keyword,
+      (results) => {
+        // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
+        const filteredItems = filterSearchResults(
+          results,
+          automaton_websearch_filter_keywords,
+        );
+        if (filteredItems.length === 0) return [];
+        results = filteredItems;
 
-      // 每个搜索源完成后立即发送结果
-      for (const item of results) {
-        send({ type: "result", data: item });
-      }
-    });
+        // 每个搜索源完成后立即发送结果
+        for (const item of results) {
+          send({ type: "result", data: item });
+        }
+      },
+      controller.signal,
+    );
 
     send({ type: "done", count: totalCount });
   } catch (err: any) {

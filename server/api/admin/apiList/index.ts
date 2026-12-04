@@ -1,5 +1,6 @@
 import { prisma } from "#server/lib/prisma";
 import { normalizeApiListBody } from "#server/lib/apiList";
+import { hasProvider } from "#server/lib/search";
 import { paginated, parsePagination } from "#server/utils/admin";
 
 export default defineEventHandler(async (event) => {
@@ -40,6 +41,12 @@ export default defineEventHandler(async (event) => {
     }
     if (!data.url) {
       throw createError({ statusCode: 400, message: "地址不能为空" });
+    }
+    if (!hasProvider(data.type)) {
+      throw createError({
+        statusCode: 400,
+        message: `未知的线路类型：${data.type}`,
+      });
     }
 
     const item = await prisma.apiList.create({ data });
