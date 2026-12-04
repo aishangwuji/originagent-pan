@@ -1,6 +1,7 @@
 import { prisma } from "#server/lib/prisma";
 import { getRedisCache, setRedisCache } from "#server/lib/redis";
 import { encryptUrl } from "#server/lib/crypto";
+import { recordSearchCall } from "#server/lib/searchMetrics";
 import { removeUrlsStrict, limitUnicodeString } from "#server/utils/source";
 import { runProviderSearch } from "#server/lib/search";
 import type { SearchConfig } from "#server/lib/search";
@@ -119,8 +120,49 @@ export async function webSearchConcurrent(
         const cached = await getRedisCache<WebSearchResult[]>(cacheKey);
         if (cached) return cached;
 
-        const items = await runLine(config, keyword, signal);
-        if (!items || items.length === 0) return [];
+        const startedAt = Date.now();
+        let items: WebSearchResult[] | null;
+        try {
+          items = await runLine(config, keyword, signal);
+        } catch (err: any) {
+          if (!signal?.aborted) {
+            recordSearchCall({
+              apiId: config.id,
+              name: config.name,
+              type: config.type,
+              success: false,
+              durationMs: Date.now() - startedAt,
+              error: err?.message || "请求异常",
+            });
+          }
+          throw err;
+        }
+
+        if (!items) {
+          // runLine 内部超时后返回 null；客户端主动断开不算线路故障
+          if (!signal?.aborted) {
+            recordSearchCall({
+              apiId: config.id,
+              name: config.name,
+              type: config.type,
+              success: false,
+              durationMs: Date.now() - startedAt,
+              error: "请求超时",
+            });
+          }
+          return [];
+        }
+
+        recordSearchCall({
+          apiId: config.id,
+          name: config.name,
+          type: config.type,
+          success: true,
+          durationMs: Date.now() - startedAt,
+          resultCount: items.length,
+        });
+
+        if (items.length === 0) return [];
 
         // 入缓存前统一清洗标题并加密链接
         await Promise.all(

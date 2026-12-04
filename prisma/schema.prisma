@@ -195,6 +195,22 @@ model SearchArchive {
   @@index([lastSeenAt])
 }
 
+/// 第三方搜索线路每次真实调用的结果，用于管理台展示成功率与延迟
+model SearchCallLog {
+  id          String   @id @default(cuid(2)) @db.VarChar(32)
+  apiId       String   @default("") @db.VarChar(32)
+  name        String   @db.VarChar(80)
+  type        String   @db.VarChar(20)
+  success     Boolean
+  resultCount Int      @default(0) @db.SmallInt
+  durationMs  Int      @default(0)
+  error       String   @default("") @db.VarChar(200)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([apiId, createdAt])
+}
+
 model Announcement {
   id          String              @id @default(cuid(2)) @db.VarChar(32)
   title       String              @db.VarChar(255)
