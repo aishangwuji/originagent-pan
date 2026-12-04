@@ -126,12 +126,12 @@ const barHeight = (line: LineMetric, bucket: MetricBucket) =>
     ? Math.max(2, Math.round((bucket.total / bucketPeak(line)) * 24))
     : 1;
 
-const bucketClass = (bucket: MetricBucket) => {
-  if (!bucket.total) return "fill-muted opacity-20";
+const bucketColor = (bucket: MetricBucket) => {
+  if (!bucket.total) return "var(--ui-text-muted)";
   const rate = bucket.success / bucket.total;
-  if (rate >= 0.95) return "fill-success";
-  if (rate >= 0.8) return "fill-warning";
-  return "fill-error";
+  if (rate >= 0.95) return "var(--ui-success)";
+  if (rate >= 0.8) return "var(--ui-warning)";
+  return "var(--ui-error)";
 };
 
 const bucketTitle = (bucket: MetricBucket) => {
@@ -541,7 +541,10 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
               width="4"
               :height="barHeight(line, bucket)"
               rx="1"
-              :class="bucketClass(bucket)"
+              :style="{
+                fill: bucketColor(bucket),
+                fillOpacity: bucket.total ? 1 : 0.25,
+              }"
             >
               <title>{{ bucketTitle(bucket) }}</title>
             </rect>
