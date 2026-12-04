@@ -14,10 +14,25 @@ export interface WebSearchResult {
   type: string;
 }
 
-/** 单条线路的整体超时（含二次换链） */
+/** 单条线路的整体超时（含二次换链），线路可在 fixed_params 里用 line_timeout_ms 覆盖 */
 const LINE_TIMEOUT_MS = 30_000;
+const MAX_LINE_TIMEOUT_MS = 120_000;
 /** 结果缓存时长：按「线路名 + 关键词」维度 */
 const RESULT_CACHE_TTL_SEC = 120 * 60;
+
+/** 读取线路自定义超时；缺省或非法时回退 30 秒 */
+const resolveLineTimeout = (config: SearchConfig): number => {
+  try {
+    const fixed = JSON.parse(config.fixed_params || "{}");
+    const value = Number(fixed?.line_timeout_ms);
+    if (Number.isFinite(value) && value >= 5_000) {
+      return Math.min(Math.round(value), MAX_LINE_TIMEOUT_MS);
+    }
+  } catch {
+    // 配置不是合法 JSON 时按默认超时执行
+  }
+  return LINE_TIMEOUT_MS;
+};
 
 // 🔒 内存单飞互斥锁：阻断高并发下多个请求同时压榨同一个第三方爬虫源
 const searchInflightLocks = new Map<string, Promise<WebSearchResult[]>>();
@@ -45,8 +60,9 @@ const runLine = (
   keyword: string,
   externalSignal?: AbortSignal,
 ): Promise<WebSearchResult[] | null> => {
+  const timeoutMs = resolveLineTimeout(config);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LINE_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const signal = externalSignal
     ? AbortSignal.any([externalSignal, controller.signal])
     : controller.signal;
@@ -54,9 +70,9 @@ const runLine = (
   return withTimeout(
     runProviderSearch(config, keyword, {
       signal,
-      timeoutMs: LINE_TIMEOUT_MS,
+      timeoutMs,
     }),
-    LINE_TIMEOUT_MS,
+    timeoutMs,
   ).finally(() => clearTimeout(timer));
 };
 
@@ -66,7 +82,7 @@ export const testWebSearchConfig = async (
   keyword: string,
 ): Promise<WebSearchResult[]> => {
   return await runProviderSearch(config, keyword, {
-    timeoutMs: LINE_TIMEOUT_MS,
+    timeoutMs: resolveLineTimeout(config),
   });
 };
 
