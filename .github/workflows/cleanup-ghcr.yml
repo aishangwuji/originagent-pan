@@ -1,0 +1,27 @@
+name: Cleanup GHCR image versions
+
+on:
+  schedule:
+    # 每月 1 日 04:17 UTC 清理一次，避开构建高峰
+    - cron: "17 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    name: Keep the newest image versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old versions
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: originagent-pan
+          package-type: container
+          # 服务器只需要当前版本 + 上一版本用于回滚；保留 15 个足够覆盖历史排查
+          min-versions-to-keep: 15
+          # 最新提交同时带 latest 标签，任何情况下都不删
+          ignore-versions: "^latest$"
+          token: ${{ secrets.GITHUB_TOKEN }}
