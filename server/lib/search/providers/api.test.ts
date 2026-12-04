@@ -268,4 +268,168 @@ describe("api 线路：SSE 接口", () => {
       "https://pan.quark.cn/s/token-B",
     ]);
   });
+
+  it("兼容无 type 字段的 SSE：整帧即结果，按任务轮询换链", async () => {
+    const sse = [
+      ": connected",
+      "",
+      'data: {"title":"A","url":"/token/A","is_type":0}',
+      "",
+      'data: {"title":"B","url":"/token/B","is_type":0}',
+      "",
+      "data: [DONE]",
+      "",
+    ].join("\n");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(sse, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })),
+    );
+
+    const pollCount = new Map<string, number>();
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/save_url_status")) {
+        const taskId = String(options.params?.task_id || "");
+        const count = (pollCount.get(taskId) || 0) + 1;
+        pollCount.set(taskId, count);
+        return count < 2
+          ? { status: 200, data: { data: { status: "processing" } }, headers: {} }
+          : {
+              status: 200,
+              data: {
+                data: { status: "success", url: `https://pan.quark.cn/s/${taskId}` },
+              },
+              headers: {},
+            };
+      }
+      const body =
+        typeof options.data === "string" ? JSON.parse(options.data) : options.data;
+      return {
+        status: 200,
+        data: { data: { task_id: body.url, status: "processing" } },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      url: "https://sse.test/api/other/web_search",
+      fixed_params: JSON.stringify({
+        title: "{keyword}",
+        is_type: 0,
+        response_mode: "sse",
+        sse: { item_path: "", event_value: "", done_event: "", idle_timeout_ms: 100 },
+        resolve: {
+          url: "https://sse.test/api/other/save_url",
+          method: "POST",
+          body: { url: "{item.url}", title: "{item.title}" },
+          encode_fields: ["url"],
+          result_path: "data.url",
+          poll: {
+            url: "https://sse.test/api/other/save_url_status",
+            params: { task_id: "{task_id}" },
+            interval_ms: 200,
+            timeout_ms: 3000,
+          },
+        },
+      }),
+      field_map: "{}",
+    });
+
+    const results = await apiProvider.search({
+      keyword: "凡人修仙传",
+      config,
+      timeoutMs: 8000,
+    });
+
+    expect(results.map((item) => item.url)).toEqual([
+      "https://pan.quark.cn/s/%2Ftoken%2FA",
+      "https://pan.quark.cn/s/%2Ftoken%2FB",
+    ]);
+
+    // 提交体里的占位串按 encode_fields 做了整体转义
+    const submit = mockedAxios.mock.calls.find((call: any[]) =>
+      String(call[0]?.url).includes("/save_url"),
+    )![0];
+    expect(submit.data).toEqual({ url: "%2Ftoken%2FA", title: "A" });
+    expect(submit.params).toBeUndefined();
+    // 搜索参数只发送 title 与 is_type，控制项不下发
+    const searchFetch = (globalThis.fetch as any).mock.calls[0][0];
+    expect(String(searchFetch)).toContain("title=%E5%87%A1%E4%BA%BA%E4%BF%AE%E4%BB%99%E4%BC%A0");
+    expect(String(searchFetch)).toContain("is_type=0");
+  });
+
+  it("换链任务失败时丢弃该条结果，不影响其他条目", async () => {
+    const sse = [
+      'data: {"title":"A","url":"/token/A"}',
+      "",
+      'data: {"title":"B","url":"/token/B"}',
+      "",
+      "data: [DONE]",
+      "",
+    ].join("\n");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(sse, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })),
+    );
+
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/save_url_status")) {
+        const taskId = String(options.params?.task_id || "");
+        const failed = taskId === "/token/A";
+        return {
+          status: 200,
+          data: {
+            data: failed
+              ? { status: "failed", message: "资源已被取消" }
+              : { status: "success", url: "https://pan.quark.cn/s/ok" },
+          },
+          headers: {},
+        };
+      }
+      const body =
+        typeof options.data === "string" ? JSON.parse(options.data) : options.data;
+      return {
+        status: 200,
+        data: { data: { task_id: body.url } },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      url: "https://sse.test/api/other/web_search",
+      fixed_params: JSON.stringify({
+        response_mode: "sse",
+        sse: { item_path: "", event_value: "", done_event: "", idle_timeout_ms: 100 },
+        resolve: {
+          url: "https://sse.test/api/other/save_url",
+          body: { url: "{item.url}" },
+          result_path: "data.url",
+          poll: {
+            url: "https://sse.test/api/other/save_url_status",
+            params: { task_id: "{task_id}" },
+            interval_ms: 200,
+            timeout_ms: 2000,
+          },
+        },
+      }),
+      field_map: "{}",
+    });
+
+    const results = await apiProvider.search({
+      keyword: "x",
+      config,
+      timeoutMs: 8000,
+    });
+
+    expect(results).toEqual([
+      { title: "B", url: "https://pan.quark.cn/s/ok" },
+    ]);
+  });
 });

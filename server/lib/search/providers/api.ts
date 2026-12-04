@@ -13,7 +13,12 @@ import { getRedisCache, setRedisCache } from "#server/lib/redis";
 import { createHash } from "node:crypto";
 
 /** fixed_params 里只给本进程看、不发给第三方的控制项 */
-const CONTROL_KEYS = new Set(["response_mode", "sse", "resolve"]);
+const CONTROL_KEYS = new Set([
+  "response_mode",
+  "sse",
+  "resolve",
+  "line_timeout_ms",
+]);
 
 const searchCooldowns = new Map<string, number>();
 
@@ -92,6 +97,31 @@ const appendQuery = (url: string, params: Record<string, unknown>): string => {
   return `${url}${glue}${search.toString()}`;
 };
 
+/** 异步任务换链：提交后拿 task_id 轮询，直到拿到真实链接 */
+interface PollConfig {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  params?: unknown;
+  body?: unknown;
+  /** 提交响应里 task_id 的位置，默认 data.task_id */
+  task_id_path?: string;
+  /** 轮询响应里任务状态的位置，默认 data.status */
+  status_path?: string;
+  /** 任务完成且携带链接的状态值，默认 success */
+  success_values?: string[];
+  /** 任务失败的状态值，默认 failed */
+  failed_values?: string[];
+  /** 轮询响应里链接的位置，未配置时沿用 resolve.result_path */
+  result_path?: string;
+  /** 失败原因的位置，默认 data.message */
+  message_path?: string;
+  /** 轮询间隔，默认 800ms */
+  interval_ms?: number;
+  /** 单个任务的轮询总时长，默认 20s */
+  timeout_ms?: number;
+}
+
 interface ResolveConfig {
   url: string;
   method?: string;
@@ -104,6 +134,10 @@ interface ResolveConfig {
   cache_ttl_sec?: number;
   /** 默认只对"看起来不是网盘链接"的占位串做二次换链 */
   force?: boolean;
+  /** 这些字段在发出前做一次 encodeURIComponent（第三方要求整体转义时用） */
+  encode_fields?: string[];
+  /** 配置后按「提交任务 → 轮询状态」的异步流程换链 */
+  poll?: PollConfig;
 }
 
 const mapLimit = async <T, R>(
@@ -141,6 +175,129 @@ const stripRaw = (item: MappedItem): RawSearchResult => {
   return rest;
 };
 
+/** 按字段名对请求体做 encodeURIComponent，模板插值本身不转义 */
+const encodeFields = (value: unknown, fields?: string[]): unknown => {
+  if (!fields?.length || !value || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value;
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const field of fields) {
+    if (typeof out[field] === "string") {
+      out[field] = encodeURIComponent(out[field] as string);
+    }
+  }
+  return out;
+};
+
+/** 可被 abort 打断的等待：客户端断开后立刻退出轮询 */
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("已取消"));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("已取消"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+/** 提交换链任务，必要时轮询状态，返回真实链接 */
+const resolveOnce = async (
+  resolve: ResolveConfig,
+  item: MappedItem,
+  ctx: { keyword: string; signal?: AbortSignal; timeoutMs: number },
+): Promise<string> => {
+  const resultPath = resolve.result_path || "url";
+  const vars = { keyword: ctx.keyword, kw: ctx.keyword, item: item.__raw };
+
+  const response = await requestJson({
+    url: interpolateString(resolve.url, vars),
+    method: resolve.method || "POST",
+    headers: resolve.headers,
+    params: resolve.params
+      ? (encodeFields(
+          interpolate(resolve.params, vars),
+          resolve.encode_fields,
+        ) as Record<string, unknown>)
+      : undefined,
+    body:
+      resolve.body === undefined
+        ? undefined
+        : encodeFields(interpolate(resolve.body, vars), resolve.encode_fields),
+    timeoutMs: ctx.timeoutMs,
+    signal: ctx.signal,
+  });
+  assertResponseOk(ctx.config, response.status, response.data);
+
+  const direct = String(getByPath(response.data, resultPath) || "");
+  if (direct) return direct;
+  if (!resolve.poll) throw new Error("未解析到链接");
+
+  const poll = resolve.poll;
+  const taskId = String(
+    getByPath(response.data, poll.task_id_path || "data.task_id") || "",
+  );
+  if (!taskId) throw new Error("换链任务未受理");
+
+  const pollPath = poll.result_path || resultPath;
+  const statusPath = poll.status_path || "data.status";
+  const messagePath = poll.message_path || "data.message";
+  const successValues = (poll.success_values || ["success"]).map((v) =>
+    v.toLowerCase(),
+  );
+  const failedValues = (poll.failed_values || ["failed"]).map((v) =>
+    v.toLowerCase(),
+  );
+  const interval = Math.max(200, Number(poll.interval_ms) || 800);
+  const budget = Math.min(
+    Math.max(1000, Number(poll.timeout_ms) || 20_000),
+    Math.max(1000, ctx.timeoutMs),
+  );
+  const deadline = Date.now() + budget;
+  const pollVars = { keyword: ctx.keyword, kw: ctx.keyword, extra: { task_id: taskId } };
+
+  while (Date.now() < deadline) {
+    await sleep(interval, ctx.signal);
+
+    const statusResponse = await requestJson({
+      url: interpolateString(poll.url, pollVars),
+      method: poll.method || "GET",
+      headers: poll.headers,
+      params: poll.params
+        ? (interpolate(poll.params, pollVars) as Record<string, unknown>)
+        : undefined,
+      body:
+        poll.body === undefined ? undefined : interpolate(poll.body, pollVars),
+      timeoutMs: Math.min(10_000, Math.max(1000, deadline - Date.now())),
+      signal: ctx.signal,
+    });
+    assertResponseOk(ctx.config, statusResponse.status, statusResponse.data);
+
+    const link = String(getByPath(statusResponse.data, pollPath) || "");
+    if (link) return link;
+
+    const status = String(
+      getByPath(statusResponse.data, statusPath) || "",
+    ).toLowerCase();
+    if (failedValues.includes(status)) {
+      const message = String(
+        getByPath(statusResponse.data, messagePath) || "",
+      );
+      throw new Error(message || "换链任务失败");
+    }
+    if (successValues.includes(status)) {
+      throw new Error("换链任务完成但未返回链接");
+    }
+  }
+
+  throw new Error("换链任务超时");
+};
+
 const resolveLinks = async (
   items: MappedItem[],
   resolve: ResolveConfig,
@@ -149,7 +306,6 @@ const resolveLinks = async (
   const concurrency = Math.max(1, Number(resolve.concurrency) || 3);
   const timeoutMs = Math.max(1000, Number(resolve.timeout_ms) || 15_000);
   const ttl = Math.max(60, Number(resolve.cache_ttl_sec) || 6 * 3600);
-  const resultPath = resolve.result_path || "url";
   let failed = 0;
 
   const resolved = await mapLimit(items, concurrency, async (item) => {
@@ -162,24 +318,12 @@ const resolveLinks = async (
     const cached = await getRedisCache<string>(key);
     if (cached) return { ...stripRaw(item), url: cached };
 
-    const vars = { keyword: ctx.keyword, kw: ctx.keyword, item: item.__raw };
     try {
-      const response = await requestJson({
-        url: interpolateString(resolve.url, vars),
-        method: resolve.method || "POST",
-        headers: resolve.headers,
-        params: resolve.params
-          ? (interpolate(resolve.params, vars) as Record<string, unknown>)
-          : undefined,
-        body:
-          resolve.body === undefined ? undefined : interpolate(resolve.body, vars),
-        timeoutMs,
+      const link = await resolveOnce(resolve, item, {
+        keyword: ctx.keyword,
         signal: ctx.signal,
+        timeoutMs,
       });
-      assertResponseOk(ctx.config, response.status, response.data);
-
-      const link = String(getByPath(response.data, resultPath) || "");
-      if (!link) throw new Error("未解析到链接");
       await setRedisCache(key, link, ttl);
       return { ...stripRaw(item), url: link };
     } catch (err: any) {
