@@ -91,25 +91,29 @@ export interface SseParser {
  * 增量 SSE 解析器。
  *
  * - 按空行分帧，`data:` 多行会拼成同一帧
- * - 注释行（`:` 开头）与其它字段（event/id/retry）忽略
+ * - 注释行（`:` 开头）与其它字段（id/retry）忽略
  * - 非 JSON 的 data 帧会被跳过，不影响后续帧
+ * - 同时把 `event:` 名回调出去：部分站点只靠事件名区分结果帧与心跳帧
  */
 export const createSseParser = (
-  onPayload: (payload: unknown) => void,
+  onPayload: (payload: unknown, eventName: string) => void,
 ): SseParser => {
   let buffer = "";
   let dataLines: string[] = [];
+  let eventName = "";
 
   const dispatch = () => {
     if (!dataLines.length) return;
     const raw = dataLines.join("\n");
+    const name = eventName;
     dataLines = [];
+    eventName = "";
     if (raw === "[DONE]") {
-      onPayload("[DONE]");
+      onPayload("[DONE]", name);
       return;
     }
     try {
-      onPayload(JSON.parse(raw));
+      onPayload(JSON.parse(raw), name);
     } catch {
       // 单帧解析失败不阻断后续帧
     }
@@ -126,6 +130,8 @@ export const createSseParser = (
           dispatch();
         } else if (line.startsWith("data:")) {
           dataLines.push(line.slice(5).trimStart());
+        } else if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
         }
         newlineIndex = buffer.search(/\r?\n/);
       }

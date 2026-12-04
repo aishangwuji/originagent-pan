@@ -6,7 +6,13 @@ import {
   interpolateString,
   parseJsonObject,
 } from "../mapping";
-import { buildBaseHeaders, requestJson, requestSse } from "../http";
+import {
+  buildBaseHeaders,
+  collectCookies,
+  requestForm,
+  requestJson,
+  requestSse,
+} from "../http";
 import { resolveEnvRefs } from "../env";
 import { getStorageType } from "#shared/utils";
 import { getRedisCache, setRedisCache } from "#server/lib/redis";
@@ -18,6 +24,7 @@ const CONTROL_KEYS = new Set([
   "sse",
   "resolve",
   "line_timeout_ms",
+  "session",
 ]);
 
 const searchCooldowns = new Map<string, number>();
@@ -136,8 +143,25 @@ interface ResolveConfig {
   force?: boolean;
   /** 这些字段在发出前做一次 encodeURIComponent（第三方要求整体转义时用） */
   encode_fields?: string[];
+  /** 以 multipart/form-data 提交，字段取自 body */
+  form?: boolean;
+  /** 提交体里需要额外附带的 cookie（会话令牌等） */
+  cookies?: string;
   /** 配置后按「提交任务 → 轮询状态」的异步流程换链 */
   poll?: PollConfig;
+}
+
+/** 会话初始化：先拿 cookie，再带 cookie 请求真正的接口 */
+interface SessionConfig {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  /** 从响应头里提取并回填到后续请求的 cookie 名 */
+  cookies?: string[];
+  /** 复用会话的时长，默认 5 分钟（与常见 Max-Age 对齐） */
+  ttl_sec?: number;
+  /** 同一进程内复用同一份 cookie，避免每次搜索都重新握手 */
+  reuse?: boolean;
 }
 
 const mapLimit = async <T, R>(
@@ -173,6 +197,59 @@ const resolveCacheKey = (resolveUrl: string, rawUrl: string) =>
 const stripRaw = (item: MappedItem): RawSearchResult => {
   const { __raw, ...rest } = item;
   return rest;
+};
+
+/**
+ * 会话 Cookie 缓存。
+ *
+ * 带会话签发的站点要求先握手拿 cookie，且同一份 cookie 可以复用一段时间。
+ * 按「线路 id + 会话地址」隔离，避免不同线路互相覆盖；握手失败不写缓存，
+ * 下次搜索会重新尝试，不会把坏状态固定下来。
+ */
+interface CachedSession {
+  cookie: string;
+  expireAt: number;
+}
+
+const sessionCache = new Map<string, CachedSession>();
+
+const sessionKey = (config: any, session: SessionConfig) =>
+  `session:${config.id || config.url}|${session.url}`;
+
+const ensureSession = async (
+  config: any,
+  session: SessionConfig,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string> => {
+  const key = sessionKey(config, session);
+  const cached = sessionCache.get(key);
+  if (session.reuse !== false && cached && cached.expireAt > Date.now()) {
+    return cached.cookie;
+  }
+
+  const response = await requestJson({
+    url: resolveEnvRefs(session.url),
+    method: session.method || "GET",
+    headers: {
+      ...buildBaseHeaders(session.headers),
+      "X-Requested-With": "XMLHttpRequest",
+      "Cache-Control": "no-cache",
+    },
+    timeoutMs,
+    signal,
+  });
+  assertResponseOk(config, response.status, response.data);
+
+  const cookie = collectCookies(
+    response.headers,
+    session.cookies?.length ? session.cookies : ["search_token"],
+  );
+  if (!cookie) throw new Error("会话未签发 Cookie");
+
+  const ttl = Math.max(30, Number(session.ttl_sec) || 300);
+  sessionCache.set(key, { cookie, expireAt: Date.now() + ttl * 1000 });
+  return cookie;
 };
 
 /** 按字段名对请求体做 encodeURIComponent，模板插值本身不转义 */
@@ -220,23 +297,38 @@ const resolveOnce = async (
   const resultPath = resolve.result_path || "url";
   const vars = { keyword: ctx.keyword, kw: ctx.keyword, item: item.__raw };
 
-  const response = await requestJson({
-    url: interpolateString(resolve.url, vars),
-    method: resolve.method || "POST",
-    headers: resolve.headers,
-    params: resolve.params
-      ? (encodeFields(
-          interpolate(resolve.params, vars),
-          resolve.encode_fields,
-        ) as Record<string, unknown>)
-      : undefined,
-    body:
-      resolve.body === undefined
-        ? undefined
-        : encodeFields(interpolate(resolve.body, vars), resolve.encode_fields),
-    timeoutMs: ctx.timeoutMs,
-    signal: ctx.signal,
-  });
+  const rawParams = resolve.params
+    ? (encodeFields(
+        interpolate(resolve.params, vars),
+        resolve.encode_fields,
+      ) as Record<string, unknown>)
+    : undefined;
+  const rawBody =
+    resolve.body === undefined
+      ? undefined
+      : encodeFields(interpolate(resolve.body, vars), resolve.encode_fields);
+
+  const headers: Record<string, string> = { ...(resolve.headers || {}) };
+  if (resolve.cookies) headers.Cookie = resolve.cookies;
+
+  const response = resolve.form
+    ? await requestForm({
+        url: interpolateString(resolve.url, vars),
+        method: resolve.method || "POST",
+        headers,
+        fields: (rawBody || {}) as Record<string, unknown>,
+        timeoutMs: ctx.timeoutMs,
+        signal: ctx.signal,
+      })
+    : await requestJson({
+        url: interpolateString(resolve.url, vars),
+        method: resolve.method || "POST",
+        headers,
+        params: rawParams,
+        body: rawBody,
+        timeoutMs: ctx.timeoutMs,
+        signal: ctx.signal,
+      });
   assertResponseOk(ctx.config, response.status, response.data);
 
   const direct = String(getByPath(response.data, resultPath) || "");
@@ -381,11 +473,19 @@ const searchViaSse = async (
     event_value: "result",
     done_event: "done",
     idle_timeout_ms: 12_000,
+    /** 按 SSE 事件名取结果帧（部分站点不带 type 字段，只靠 event 名区分） */
+    event_names: [] as string[],
+    /** 只保留真正带链接的结果帧，过滤掉心跳 / 统计帧 */
+    require_url: false,
     ...(fixed.sse || {}),
   };
 
+  const eventNames: string[] = Array.isArray(options.event_names)
+    ? options.event_names.map((name: string) => String(name))
+    : [];
+
   const requestUrl = method === "get" ? appendQuery(url, params) : url;
-  const events = await requestSse({
+  const sseOptions = {
     url: requestUrl,
     method,
     headers,
@@ -393,21 +493,38 @@ const searchViaSse = async (
     timeoutMs: ctx.timeoutMs,
     idleTimeoutMs: Math.max(100, Number(options.idle_timeout_ms) || 12_000),
     signal: ctx.signal,
-    shouldStop: (payload) =>
+    shouldStop: (payload: unknown, eventName: string) =>
       Boolean(
-        options.done_event &&
-          getByPath(payload, options.event_path) === options.done_event,
+        (options.done_event && eventName === options.done_event) ||
+          (options.done_event &&
+            getByPath(payload, options.event_path) === options.done_event),
       ),
-  });
+  };
 
-  return events
+  // 事件名模式与普通模式返回结构不同，分支调用以便类型收窄
+  const events: any[] = eventNames.length
+    ? await requestSse({ ...sseOptions, withEventName: true })
+    : await requestSse({ ...sseOptions, withEventName: false });
+
+  const frames = eventNames.length
+    ? events
+        .filter((frame) => eventNames.includes(frame.event))
+        .map((frame) => frame.payload)
+    : events;
+
+  return frames
     .filter(
       (event) =>
         !options.event_value ||
         getByPath(event, options.event_path) === options.event_value,
     )
     .map((event) => getByPath(event, options.item_path))
-    .filter((item) => item && typeof item === "object");
+    .filter(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        (!options.require_url || Boolean((item as any).url)),
+    );
 };
 
 export const apiProvider: SearchProvider = {
@@ -434,10 +551,26 @@ export const apiProvider: SearchProvider = {
     const vars = { keyword, kw: keyword };
     const url = interpolateString(resolveEnvRefs(config.url), vars);
     const params = interpolate(requestParams, vars) as Record<string, unknown>;
-    const headers = buildBaseHeaders(
+    const baseHeaders = buildBaseHeaders(
       resolveEnvRefs(parseJsonObject(config.headers)) as any,
     );
     const ctx = { keyword, config, signal, timeoutMs };
+
+    // 会话握手：拿到的 cookie 同时用于搜索与换链，两者必须共用同一份
+    const session = fixed.session as SessionConfig | undefined;
+    let sessionCookie = "";
+    if (session?.url) {
+      try {
+        sessionCookie = await ensureSession(config, session, timeoutMs, signal);
+      } catch (err: any) {
+        console.warn(
+          `[搜索线路 ${config.name}] 会话初始化失败：${err?.message || err}`,
+        );
+      }
+    }
+    const headers: Record<string, string> = sessionCookie
+      ? { ...baseHeaders, Cookie: sessionCookie }
+      : baseHeaders;
 
     const rawItems =
       fixed.response_mode === "sse"
@@ -462,7 +595,11 @@ export const apiProvider: SearchProvider = {
       .filter((item) => item.title && item.url);
 
     if (fixed.resolve) {
-      return await resolveLinks(mapped, fixed.resolve as ResolveConfig, ctx);
+      const resolveConfig = fixed.resolve as ResolveConfig;
+      if (sessionCookie && !resolveConfig.cookies) {
+        resolveConfig.cookies = sessionCookie;
+      }
+      return await resolveLinks(mapped, resolveConfig, ctx);
     }
     return mapped.map(stripRaw);
   },

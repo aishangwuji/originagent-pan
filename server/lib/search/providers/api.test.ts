@@ -433,3 +433,166 @@ describe("api 线路：SSE 接口", () => {
     ]);
   });
 });
+
+describe("api 线路：会话握手与事件名", () => {
+  beforeEach(() => {
+    mockedAxios.mockReset();
+    resolveCache.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("先握手拿 cookie，再带着同一份 cookie 搜索与换链", async () => {
+    const sse = [
+      "event: meta",
+      'data: {"code":0,"data":{"line_count":1}}',
+      "",
+      "event: item",
+      'data: {"title":"喜羊羊","url":"ENCRYPTED_A","disk_type":"baidu"}',
+      "",
+      "event: item_check",
+      'data: {"item_id":"x","valid":true}',
+      "",
+    ].join("\n");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(sse, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })),
+    );
+
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/api/search/session")) {
+        return {
+          status: 200,
+          data: { success: true },
+          headers: {
+            "set-cookie": [
+              "search_token=tok-123; Path=/; Max-Age=600; HttpOnly",
+              "search_device_id=dev-456; Path=/; Max-Age=2592000",
+            ],
+          },
+        };
+      }
+      const body =
+        typeof options.data === "string" ? JSON.parse(options.data) : options.data;
+      return {
+        status: 200,
+        data: {
+          success: true,
+          data: { share_url: `https://pan.baidu.com/s/${body.link}` },
+        },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      url: "https://sse.test/api/search/stream",
+      fixed_params: JSON.stringify({
+        keyword: "{keyword}",
+        type: "all",
+        response_mode: "sse",
+        session: {
+          url: "https://sse.test/api/search/session",
+          cookies: ["search_token", "search_device_id"],
+        },
+        sse: {
+          item_path: "",
+          event_path: "type",
+          event_value: "",
+          done_event: "done",
+          event_names: ["item"],
+          idle_timeout_ms: 100,
+        },
+        resolve: {
+          url: "https://sse.test/api/transfer",
+          method: "POST",
+          body: { link: "{item.url}", type: "{item.disk_type}" },
+          result_path: "data.share_url",
+        },
+      }),
+      field_map: "{}",
+    });
+
+    const results = await apiProvider.search({
+      keyword: "喜羊羊",
+      config,
+      timeoutMs: 8000,
+    });
+
+    expect(results).toEqual([
+      { title: "喜羊羊", url: "https://pan.baidu.com/s/ENCRYPTED_A" },
+    ]);
+
+    // 会话接口只握手一次，cookie 拼装成标准请求头
+    const sessionCall = mockedAxios.mock.calls.find((call: any[]) =>
+      String(call[0]?.url).includes("/api/search/session"),
+    )![0];
+    expect(sessionCall.headers["X-Requested-With"]).toBe("XMLHttpRequest");
+
+    // 搜索请求带上了 cookie
+    const searchCall = (globalThis.fetch as any).mock.calls[0][1];
+    expect(searchCall.headers.Cookie).toBe(
+      "search_token=tok-123; search_device_id=dev-456",
+    );
+
+    // 换链请求复用同一份 cookie
+    const transferCall = mockedAxios.mock.calls.find((call: any[]) =>
+      String(call[0]?.url).includes("/api/transfer"),
+    )![0];
+    expect(transferCall.headers.Cookie).toBe(
+      "search_token=tok-123; search_device_id=dev-456",
+    );
+  });
+
+  it("会话握手失败时仍继续搜索（不因握手阻断整条线路）", async () => {
+    const sse = [
+      "event: item",
+      'data: {"title":"A","url":"https://pan.quark.cn/s/plain"}',
+      "",
+    ].join("\n");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(sse, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })),
+    );
+
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/api/search/session")) {
+        return { status: 500, data: {}, headers: {} };
+      }
+      return { status: 200, data: {}, headers: {} };
+    });
+
+    const config = baseConfig({
+      url: "https://sse.test/api/search/stream",
+      fixed_params: JSON.stringify({
+        response_mode: "sse",
+        session: { url: "https://sse.test/api/search/session" },
+        sse: {
+          item_path: "",
+          event_path: "type",
+          event_value: "",
+          done_event: "done",
+          event_names: ["item"],
+          idle_timeout_ms: 100,
+        },
+      }),
+      field_map: "{}",
+    });
+
+    const results = await apiProvider.search({
+      keyword: "x",
+      config,
+      timeoutMs: 5000,
+    });
+
+    expect(results).toEqual([
+      { title: "A", url: "https://pan.quark.cn/s/plain" },
+    ]);
+  });
+});

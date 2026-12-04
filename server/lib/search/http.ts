@@ -5,6 +5,42 @@ import { createSseParser, interpolateString } from "./mapping";
 /** 单次响应体上限，防止第三方返回超大内容拖垮进程 */
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
+/**
+ * Cookie 兜底解析。
+ *
+ * 某些站点（如带会话签发的聚合源）只认 Cookie 而不认自定义请求头，
+ * 需要把 set-cookie 里的值回填到后续请求。axios 会把同名 cookie 合并成
+ * 数组，这里统一拍平成 `k=v; k2=v2`。
+ */
+export const pickSetCookie = (
+  headers: Record<string, any>,
+  name: string,
+): string => {
+  const raw = headers?.["set-cookie"];
+  if (!raw) return "";
+  const list = Array.isArray(raw) ? raw : [raw];
+  for (const item of list) {
+    const match = String(item).match(
+      new RegExp(`(?:^|;\\s*)${name}=([^;]+)`),
+    );
+    if (match) return match[1]!;
+  }
+  return "";
+};
+
+/** 把 set-cookie 里指定的几个 cookie 拼成请求头，缺失的跳过 */
+export const collectCookies = (
+  headers: Record<string, any>,
+  names: string[],
+): string =>
+  names
+    .map((name) => {
+      const value = pickSetCookie(headers, name);
+      return value ? `${name}=${value}` : "";
+    })
+    .filter(Boolean)
+    .join("; ");
+
 export const buildBaseHeaders = (
   headers?: Record<string, string>,
 ): Record<string, string> => {
@@ -79,6 +115,63 @@ export const requestJson = async (
   };
 };
 
+export interface FormRequestOptions {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  /** 表单字段，全部按字符串发送 */
+  fields: Record<string, unknown>;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * multipart/form-data 请求。
+ *
+ * 部分站点的换链接口只接受表单（JSON 会回「缺少参数」），
+ * 且密文里带 `+ / =`，必须由 multipart 原样承载，不能走 URL 编码。
+ */
+export const requestForm = async (
+  options: FormRequestOptions,
+): Promise<JsonResponse> => {
+  const headers = buildBaseHeaders(options.headers);
+  delete headers["Content-Type"];
+
+  const form = new FormData();
+  for (const [key, value] of Object.entries(options.fields)) {
+    if (value === undefined || value === null) continue;
+    form.append(key, String(value));
+  }
+
+  const response = await axios({
+    method: (options.method || "POST").toLowerCase(),
+    url: options.url,
+    headers,
+    data: form,
+    timeout: options.timeoutMs,
+    signal: options.signal,
+    validateStatus: () => true,
+    maxContentLength: MAX_RESPONSE_BYTES,
+    maxBodyLength: MAX_RESPONSE_BYTES,
+    responseType: "json",
+  });
+
+  let data = response.data;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      // 保持原始字符串
+    }
+  }
+
+  return {
+    status: response.status,
+    data,
+    headers: (response.headers || {}) as Record<string, any>,
+  };
+};
+
 export interface SseRequestOptions {
   url: string;
   method?: string;
@@ -89,9 +182,17 @@ export interface SseRequestOptions {
   idleTimeoutMs: number;
   signal?: AbortSignal;
   /** 返回 true 表示收到结束事件，正常收尾 */
-  shouldStop?: (payload: unknown) => boolean;
+  shouldStop?: (payload: unknown, eventName: string) => boolean;
   /** 兜底的事件数量上限 */
   maxEvents?: number;
+  /** 开启后每帧以 { event, payload } 形式返回，便于按事件名区分结果帧 */
+  withEventName?: boolean;
+}
+
+/** 带事件名的 SSE 帧 */
+export interface SseEvent {
+  event: string;
+  payload: unknown;
 }
 
 /**
@@ -100,9 +201,15 @@ export interface SseRequestOptions {
  * 超时 / 空闲断开 / 结束事件都视为正常收尾：已收到的事件照常返回，
  * 这样即使对端不发 done、连接一直挂着，也不会白等。
  */
-export const requestSse = async (
+export function requestSse(
+  options: SseRequestOptions & { withEventName: true },
+): Promise<SseEvent[]>;
+export function requestSse(
+  options: SseRequestOptions & { withEventName?: false },
+): Promise<unknown[]>;
+export async function requestSse(
   options: SseRequestOptions,
-): Promise<unknown[]> => {
+): Promise<unknown[]> {
   const events: unknown[] = [];
   const maxEvents = Math.max(1, options.maxEvents ?? 500);
   let stopped = false;
@@ -147,14 +254,16 @@ export const requestSse = async (
   }
   if (!response.body) return events;
 
-  const parser = createSseParser((payload) => {
+  const parser = createSseParser((payload, eventName) => {
     if (stopped) return;
-    if (payload === "[DONE]" || options.shouldStop?.(payload)) {
+    if (payload === "[DONE]" || options.shouldStop?.(payload, eventName)) {
       stopped = true;
       controller.abort(new Error("SSE done"));
       return;
     }
-    events.push(payload);
+    events.push(
+      options.withEventName ? { event: eventName, payload } : payload,
+    );
   });
 
   const reader = response.body.getReader();
