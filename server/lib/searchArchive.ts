@@ -4,10 +4,6 @@ import { checkLinkStatuses } from "#server/lib/pan-check";
 
 /** 单次最多向用户回放多少条归档结果 */
 export const ARCHIVE_SERVE_LIMIT = 40;
-/** 归档达到该条数且足够新时，跳过整轮网络搜索 */
-export const ARCHIVE_MIN_RESULTS = 8;
-/** 归档“足够新”的时间窗；超过则仍回放，但会重新联网刷新 */
-export const ARCHIVE_FRESH_MS = 6 * 60 * 60 * 1000;
 /** 每个关键词最多保留的归档条数，超出的按热度淘汰 */
 export const ARCHIVE_MAX_PER_KEYWORD = 60;
 
@@ -139,15 +135,6 @@ export const getArchivedResults = async (
   });
 
 /** 归档结果是否足够新，可在时间窗内直接复用 */
-export const isArchiveFresh = (
-  rows: Pick<ArchivedRow, "lastSeenAt">[],
-  now = Date.now(),
-): boolean => {
-  if (rows.length === 0) return false;
-  const newest = Math.max(...rows.map((row) => row.lastSeenAt.getTime()));
-  return now - newest < ARCHIVE_FRESH_MS;
-};
-
 /** 回放归档时累加热度，供排序与淘汰使用 */
 export const touchArchived = (ids: string[]): void => {
   if (ids.length === 0) return;

@@ -20,7 +20,6 @@ import {
   archiveSearchResults,
   extractShareKey,
   getArchivedResults,
-  isArchiveFresh,
   normalizeKeyword,
   resultKey,
 } from "./searchArchive";
@@ -82,23 +81,6 @@ describe("归档键与去重", () => {
     );
     const fromLineB = resultKey("https://pan.quark.cn/s/467be7f90b29");
     expect(fromLineA).toBe(fromLineB);
-  });
-});
-
-describe("归档新鲜度", () => {
-  const now = Date.now();
-
-  it("时间窗内视为新鲜", () => {
-    expect(isArchiveFresh([{ lastSeenAt: new Date(now - 60_000) }], now)).toBe(
-      true,
-    );
-  });
-
-  it("超时或空结果视为需要刷新", () => {
-    expect(
-      isArchiveFresh([{ lastSeenAt: new Date(now - 7 * 3600_000) }], now),
-    ).toBe(false);
-    expect(isArchiveFresh([], now)).toBe(false);
   });
 });
 
