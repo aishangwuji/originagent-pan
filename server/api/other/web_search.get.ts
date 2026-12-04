@@ -12,6 +12,10 @@ import {
   automaton_websearch_filter_keywords,
   SimpleAC,
 } from "#server/lib/simpleAC";
+import {
+  isAllowedRequestSource,
+  validateSearchKeyword,
+} from "#server/lib/request-guard";
 
 const filterSearchResults = (
   items: WebSearchResult[],
@@ -25,14 +29,22 @@ const filterSearchResults = (
 };
 
 export default defineEventHandler(async (event) => {
-  const query = getQuery(event);
-  const title = query.title as string;
+  const sourceAllowed = isAllowedRequestSource({
+    host: getHeader(event, "x-forwarded-host") ?? getHeader(event, "host"),
+    origin: getHeader(event, "origin"),
+    referer: getHeader(event, "referer"),
+  });
 
-  if (!title?.trim()) {
-    throw createError({ statusCode: 400, message: "缺少 title 参数" });
+  if (!sourceAllowed) {
+    throw createError({ statusCode: 403, message: "非法请求来源" });
   }
 
-  const keyword = title.replace(/"/g, "").trim();
+  const checked = validateSearchKeyword(getQuery(event).title);
+  if (!checked.ok) {
+    throw createError({ statusCode: 400, message: checked.message });
+  }
+
+  const keyword = checked.keyword;
 
   setHeader(event, "Content-Type", "text/event-stream");
   setHeader(event, "Cache-Control", "no-cache");
