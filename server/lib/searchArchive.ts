@@ -3,7 +3,9 @@ import { prisma } from "#server/lib/prisma";
 import { checkLinkStatuses } from "#server/lib/pan-check";
 
 /** 单次最多向用户回放多少条归档结果 */
-export const ARCHIVE_SERVE_LIMIT = 40;
+export const ARCHIVE_SERVE_LIMIT = 200;
+/** 归档命中超过该条数时直接展示归档，不再调用第三方线路 */
+export const ARCHIVE_SKIP_NETWORK_THRESHOLD = 60;
 
 const TITLE_MAX = 500;
 const KEYWORD_MAX = 64;
@@ -99,7 +101,7 @@ const sha1 = (value: string): string =>
 const toRecord = (keyword: string, item: ArchiveCandidate) => {
   const shareKey = extractShareKey(item.url);
   return {
-    keyword,
+    keywords: [keyword],
     urlHash: sha1(resultKey(item.url)),
     title: String(item.title || "").trim().slice(0, TITLE_MAX),
     url: String(item.url || "").trim(),
@@ -112,13 +114,13 @@ const toRecord = (keyword: string, item: ArchiveCandidate) => {
   };
 };
 
-/** 读取某个关键词的归档结果，按热度与新鲜度排序 */
+/** 读取命中该关键词的归档结果，按热度与新鲜度排序 */
 export const getArchivedResults = async (
   keyword: string,
   limit = ARCHIVE_SERVE_LIMIT,
 ): Promise<ArchivedRow[]> =>
   prisma.searchArchive.findMany({
-    where: { keyword, status: 1 },
+    where: { keywords: { has: keyword }, status: 1 },
     orderBy: [{ hitCount: "desc" }, { lastSeenAt: "desc" }],
     take: Math.max(1, Math.min(limit, ARCHIVE_SERVE_LIMIT)),
     select: {
@@ -132,7 +134,6 @@ export const getArchivedResults = async (
     },
   });
 
-/** 归档结果是否足够新，可在时间窗内直接复用 */
 /** 回放归档时累加热度，供排序与淘汰使用 */
 export const touchArchived = (ids: string[]): void => {
   if (ids.length === 0) return;
@@ -146,6 +147,9 @@ export const touchArchived = (ids: string[]): void => {
     });
 };
 
+const mergeKeyword = (current: string[], term: string): string[] =>
+  current.includes(term) ? current : [...current, term];
+
 const upsertBatch = async (
   keyword: string,
   items: ArchiveCandidate[],
@@ -155,23 +159,54 @@ const upsertBatch = async (
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize);
     const results = await Promise.allSettled(
-      batch.map((item) => {
+      batch.map(async (item) => {
         const record = toRecord(keyword, item);
-        if (!record.title || !record.url) return Promise.resolve();
-        return prisma.searchArchive.upsert({
-          where: { keyword_urlHash: { keyword, urlHash: record.urlHash } },
-          create: record,
-          update: {
-            title: record.title,
-            url: record.url,
-            image: record.image,
-            shareKey: record.shareKey,
-            source: record.source,
-            panType: record.panType,
-            status: 1,
-            lastSeenAt: record.lastSeenAt,
-          },
+        if (!record.title || !record.url) return;
+
+        const meta = {
+          title: record.title,
+          url: record.url,
+          image: record.image,
+          shareKey: record.shareKey,
+          source: record.source,
+          panType: record.panType,
+          status: 1,
+          lastSeenAt: record.lastSeenAt,
+        };
+
+        // 一条分享全局只存一行：已存在时只补充关键词并刷新元信息
+        const existing = await prisma.searchArchive.findUnique({
+          where: { urlHash: record.urlHash },
+          select: { id: true, keywords: true },
         });
+        if (existing) {
+          await prisma.searchArchive.update({
+            where: { id: existing.id },
+            data: {
+              ...meta,
+              keywords: mergeKeyword(existing.keywords, keyword),
+            },
+          });
+          return;
+        }
+
+        try {
+          await prisma.searchArchive.create({ data: record });
+        } catch (err) {
+          // 并发写入同一分享：重新读取后再补关键词，避免唯一键冲突丢数据
+          const again = await prisma.searchArchive.findUnique({
+            where: { urlHash: record.urlHash },
+            select: { id: true, keywords: true },
+          });
+          if (!again) throw err;
+          await prisma.searchArchive.update({
+            where: { id: again.id },
+            data: {
+              ...meta,
+              keywords: mergeKeyword(again.keywords, keyword),
+            },
+          });
+        }
       }),
     );
     failed += results.filter((result) => result.status === "rejected").length;

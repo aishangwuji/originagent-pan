@@ -172,11 +172,11 @@ model ApiList {
   @@index([weight])
 }
 
-/// 全网搜索结果沉淀：按关键词归档，重复搜索可直接命中，减少第三方调用
+/// 全网搜索结果沉淀：一条分享只存一份，关键词存数组，命中的词都能回放
 model SearchArchive {
   id         String    @id @default(cuid(2)) @db.VarChar(32)
-  keyword    String    @db.VarChar(64)
-  urlHash    String    @db.VarChar(40)
+  keywords   String[]  @default([])
+  urlHash    String    @unique @db.VarChar(40)
   title      String    @db.Text
   url        String    @db.Text
   image      String    @default("") @db.Text
@@ -190,8 +190,7 @@ model SearchArchive {
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime? @updatedAt @db.Timestamptz(3)
 
-  @@unique([keyword, urlHash])
-  @@index([keyword, status, lastSeenAt])
+  @@index([status, lastSeenAt])
   @@index([lastSeenAt])
 }
 

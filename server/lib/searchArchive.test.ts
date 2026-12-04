@@ -5,6 +5,9 @@ const { db, checkMock } = vi.hoisted(() => ({
   db: {
     searchArchive: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
       upsert: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
@@ -25,11 +28,11 @@ import {
 } from "./searchArchive";
 
 beforeEach(() => {
-  db.searchArchive.findMany.mockReset();
-  db.searchArchive.upsert.mockReset();
-  db.searchArchive.updateMany.mockReset();
-  db.searchArchive.deleteMany.mockReset();
+  for (const mock of Object.values(db.searchArchive)) mock.mockReset();
   db.searchArchive.findMany.mockResolvedValue([]);
+  db.searchArchive.findUnique.mockResolvedValue(null);
+  db.searchArchive.create.mockResolvedValue({});
+  db.searchArchive.update.mockResolvedValue({});
   db.searchArchive.upsert.mockResolvedValue({});
   db.searchArchive.updateMany.mockResolvedValue({ count: 0 });
   db.searchArchive.deleteMany.mockResolvedValue({ count: 0 });
@@ -107,15 +110,44 @@ describe("写入归档", () => {
       },
     ]);
 
-    expect(db.searchArchive.upsert).toHaveBeenCalledTimes(2);
-    const first = db.searchArchive.upsert.mock.calls[0]![0];
-    expect(first.where.keyword_urlHash.keyword).toBe("你的名字");
-    expect(first.create.panType).toBe("quark");
+    expect(db.searchArchive.create).toHaveBeenCalledTimes(2);
+    const first = db.searchArchive.create.mock.calls[0]![0];
+    expect(first.data.keywords).toEqual(["你的名字"]);
+    expect(first.data.panType).toBe("quark");
     expect(db.searchArchive.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("同一分享换关键词命中时只追加关键词，不新增一行", async () => {
+    db.searchArchive.findUnique.mockResolvedValue({
+      id: "row1",
+      keywords: ["旧词"],
+    });
+
+    await archiveSearchResults("新词", [
+      { title: "A", url: "https://pan.quark.cn/s/same", source: "s" },
+    ]);
+
+    expect(db.searchArchive.create).not.toHaveBeenCalled();
+    const data = db.searchArchive.update.mock.calls[0]![0].data;
+    expect(data.keywords).toEqual(["旧词", "新词"]);
+  });
+
+  it("同一分享重复命中同一关键词时关键词不重复", async () => {
+    db.searchArchive.findUnique.mockResolvedValue({
+      id: "row1",
+      keywords: ["新词"],
+    });
+
+    await archiveSearchResults("新词", [
+      { title: "A", url: "https://pan.quark.cn/s/same", source: "s" },
+    ]);
+
+    const data = db.searchArchive.update.mock.calls[0]![0].data;
+    expect(data.keywords).toEqual(["新词"]);
+  });
+
   it("归档失败只降级记录，不影响调用方", async () => {
-    db.searchArchive.upsert.mockRejectedValue(new Error("db down"));
+    db.searchArchive.create.mockRejectedValue(new Error("db down"));
     await expect(
       archiveSearchResults("x", [
         { title: "A", url: "https://pan.quark.cn/s/a", source: "s" },
@@ -125,7 +157,7 @@ describe("写入归档", () => {
 
   it("空关键词或空结果直接跳过", async () => {
     await archiveSearchResults("", []);
-    expect(db.searchArchive.upsert).not.toHaveBeenCalled();
+    expect(db.searchArchive.create).not.toHaveBeenCalled();
   });
 });
 
@@ -171,8 +203,8 @@ describe("落库前有效性检测", () => {
       "https://pan.quark.cn/s/good",
       "https://pan.quark.cn/s/bad",
     ]);
-    expect(db.searchArchive.upsert).toHaveBeenCalledTimes(1);
-    expect(db.searchArchive.upsert.mock.calls[0]![0].create.title).toBe("有效");
+    expect(db.searchArchive.create).toHaveBeenCalledTimes(1);
+    expect(db.searchArchive.create.mock.calls[0]![0].data.title).toBe("有效");
   });
 
   it("检测服务不可用时不落库", async () => {
@@ -187,7 +219,7 @@ describe("落库前有效性检测", () => {
       },
     ]);
 
-    expect(db.searchArchive.upsert).not.toHaveBeenCalled();
+    expect(db.searchArchive.create).not.toHaveBeenCalled();
   });
 
   it("其他关键词下已验证过的分享直接复用，不重复检测", async () => {
@@ -214,7 +246,7 @@ describe("落库前有效性检测", () => {
     expect(checkMock.mock.calls[0]![0]).toEqual([
       "https://pan.quark.cn/s/new",
     ]);
-    expect(db.searchArchive.upsert).toHaveBeenCalledTimes(2);
+    expect(db.searchArchive.create).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -224,8 +256,8 @@ describe("读取归档", () => {
     await getArchivedResults("abc", 999);
     expect(db.searchArchive.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { keyword: "abc", status: 1 },
-        take: 40,
+        where: { keywords: { has: "abc" }, status: 1 },
+        take: 200,
       }),
     );
   });
