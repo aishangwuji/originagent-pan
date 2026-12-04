@@ -20,8 +20,8 @@ jobs:
         with:
           package-name: originagent-pan
           package-type: container
-          # 服务器只需要当前版本 + 上一版本用于回滚；保留 15 个足够覆盖历史排查
-          min-versions-to-keep: 15
+          # 线上当前版本 + 上一个回档版本 + 正在构建待发布的版本，留 3 个足够
+          min-versions-to-keep: 3
           # 最新提交同时带 latest 标签，任何情况下都不删
           ignore-versions: "^latest$"
           token: ${{ secrets.GITHUB_TOKEN }}
