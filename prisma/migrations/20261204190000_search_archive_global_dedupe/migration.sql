@@ -33,5 +33,3 @@ CREATE INDEX "SearchArchive_keywords_idx" ON "SearchArchive" USING GIN ("keyword
 CREATE INDEX "SearchArchive_status_lastSeenAt_idx" ON "SearchArchive"("status", "lastSeenAt");
 
 ALTER TABLE "SearchArchive" DROP COLUMN "keyword";
-
-ALTER TABLE "SearchArchive" DROP COLUMN "keyword";
