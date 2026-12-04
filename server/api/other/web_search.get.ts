@@ -1,6 +1,15 @@
 import { webSearchConcurrent } from "#server/lib/webSearch";
 import type { WebSearchResult } from "#server/lib/webSearch";
 import {
+  ARCHIVE_MIN_RESULTS,
+  archiveSearchResults,
+  getArchivedResults,
+  isArchiveFresh,
+  normalizeKeyword,
+  resultKey,
+  touchArchived,
+} from "#server/lib/searchArchive";
+import {
   automaton_websearch_filter_keywords,
   SimpleAC,
 } from "#server/lib/simpleAC";
@@ -43,31 +52,73 @@ export default defineEventHandler(async (event) => {
 
   send({ type: "start", keyword });
 
+  const archiveKey = normalizeKeyword(keyword);
+  const seen = new Set<string>();
+  let sentCount = 0;
+
+  // 同一链接可能来自多条线路，按网盘分享 ID 去重后再下发
+  const deliver = (item: WebSearchResult): boolean => {
+    const key = resultKey(item.url);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    send({ type: "result", data: item });
+    sentCount += 1;
+    return true;
+  };
+
+  // 先把历史归档立即回放，用户无需等待第三方；归档不可用时不阻断搜索
+  let archived: Awaited<ReturnType<typeof getArchivedResults>> = [];
   try {
-    // 使用并发搜索，实时返回结果
-    const totalCount = await webSearchConcurrent(
-      keyword,
-      (results) => {
-        // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
-        const filteredItems = filterSearchResults(
-          results,
-          automaton_websearch_filter_keywords,
-        );
-        if (filteredItems.length === 0) return [];
-        results = filteredItems;
+    archived = await getArchivedResults(archiveKey);
+  } catch (err) {
+    console.warn("[搜索归档] 读取失败，降级为纯网络搜索：", err);
+  }
+  for (const row of archived) {
+    deliver({
+      title: row.title,
+      url: row.url,
+      image: row.image || undefined,
+      source: row.source,
+      type: row.panType as WebSearchResult["type"],
+    });
+  }
+  touchArchived(archived.map((row) => row.id));
 
-        // 每个搜索源完成后立即发送结果
-        for (const item of results) {
-          send({ type: "result", data: item });
-        }
-      },
-      controller.signal,
-    );
+  // 归档足够多且足够新时，本轮不再打第三方
+  const useArchiveOnly =
+    archived.length >= ARCHIVE_MIN_RESULTS && isArchiveFresh(archived);
+  const collected: WebSearchResult[] = [];
 
-    send({ type: "done", count: totalCount });
+  try {
+    if (!useArchiveOnly) {
+      // 使用并发搜索，实时返回结果
+      await webSearchConcurrent(
+        keyword,
+        (results) => {
+          // 应用过滤词过滤（入缓存前过滤，保证缓存干净）
+          const filteredItems = filterSearchResults(
+            results,
+            automaton_websearch_filter_keywords,
+          );
+          if (filteredItems.length === 0) return [];
+
+          // 每个搜索源完成后立即发送结果
+          for (const item of filteredItems) {
+            if (deliver(item)) collected.push(item);
+          }
+        },
+        controller.signal,
+      );
+    }
+
+    send({ type: "done", count: sentCount });
   } catch (err: any) {
     send({ type: "error", message: err.message || "搜索失败" });
   } finally {
+    // 响应结束后异步沉淀，不阻塞用户拿结果
+    if (collected.length > 0) {
+      void archiveSearchResults(archiveKey, collected);
+    }
     nodeRes.end();
   }
 });
