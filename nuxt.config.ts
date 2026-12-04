@@ -7,6 +7,8 @@ const configDir = fileURLToPath(new URL(".", import.meta.url));
 export default defineNuxtConfig({
   compatibilityDate: "2026-06-01",
   runtimeConfig: {
+    // 内部搜索接口令牌，运行时由 NUXT_INTERNAL_SEARCH_TOKEN 注入
+    internalSearchToken: "",
     public: {
       // 豆瓣接口在境外不可达，默认不参与 SSR，避免首屏被超时拖住。
       // 本地或境内环境需要服务端渲染时设置 NUXT_PUBLIC_DOUBAN_SSR=true。
