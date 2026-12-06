@@ -15,6 +15,28 @@ interface PanSouItem {
   [key: string]: unknown;
 }
 
+/**
+ * 本站能展示的网盘类型。
+ *
+ * PanSou 还支持磁力、ed2k、PikPak 等，但本站没有对应的转存/筛选能力，
+ * 主动排除可以避免用户点到无法处理的链接。
+ */
+const PANSOU_CLOUD_TYPES = [
+  "baidu",
+  "aliyun",
+  "quark",
+  "tianyi",
+  "uc",
+  "mobile",
+  "115",
+  "123",
+  "xunlei",
+  "guangya",
+];
+
+/** 单次响应最多取多少条，避免异常大的返回把进程拖住 */
+const MAX_PANSOU_RESULTS = 500;
+
 export const pansouProvider: SearchProvider = {
   meta: {
     key: "pansou",
@@ -28,7 +50,10 @@ export const pansouProvider: SearchProvider = {
     const fixed = resolveEnvRefs(parseJsonObject(config.fixed_params));
     const token = String(fixed.token || "");
     const imageProxy = String(fixed.image_proxy || "");
-    const count = Math.max(1, Number(config.count) || 10);
+    const count = Math.max(
+      1,
+      Math.min(Number(config.count) || 10, MAX_PANSOU_RESULTS),
+    );
     const method = (config.method || "POST").toLowerCase();
 
     const headers: Record<string, string> = {
@@ -39,7 +64,7 @@ export const pansouProvider: SearchProvider = {
 
     const body = {
       kw: keyword,
-      cloud_types: ["quark", "baidu", "uc", "xunlei", "guangya", "mobile"],
+      cloud_types: PANSOU_CLOUD_TYPES,
       src: "all",
       res: "merged_by_type",
       ext: { is_all: true },
@@ -60,11 +85,21 @@ export const pansouProvider: SearchProvider = {
         PanSouItem[]
       >) || {};
 
+    const groups = Object.values(merged).filter(
+      (items): items is PanSouItem[] => Array.isArray(items),
+    );
     const results: RawSearchResult[] = [];
-    for (const items of Object.values(merged)) {
-      if (!Array.isArray(items)) continue;
-      for (const item of items) {
+
+    // 按类型轮流取，避免排在前面的类型先占满名额、把后面的类型整类挤掉
+    let cursor = 0;
+    while (results.length < count) {
+      let advanced = false;
+      for (const group of groups) {
         if (results.length >= count) break;
+        const item = group[cursor];
+        if (!item) continue;
+        advanced = true;
+
         const title = String(item.note || item.name || item.title || "");
         const link = String(item.url || item.link || "");
         let image = item.image ? String(item.image) : undefined;
@@ -77,7 +112,8 @@ export const pansouProvider: SearchProvider = {
         if (image && imageProxy) image = imageProxy + image;
         if (title && link) results.push({ title, url: link, image });
       }
-      if (results.length >= count) break;
+      if (!advanced) break;
+      cursor += 1;
     }
 
     return results;

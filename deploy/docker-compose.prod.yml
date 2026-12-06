@@ -32,5 +32,19 @@ services:
       db:
         condition: service_healthy
 
+  # 自建 PanSou 聚合服务：频道与插件清单放在服务器侧 .pansou.env，不进公开仓库
+  pansou:
+    image: ghcr.io/fish2018/pansou-web@sha256:36b137896fc0de747ec12b0196d9f45da29c671438897dae19135ab1f784d0d7
+    restart: unless-stopped
+    env_file:
+      - .pansou.env
+    volumes:
+      - pansou:/app/data
+    expose:
+      - "80"
+    # 单机 4GB：限制抓取高峰的内存占用，避免挤压应用与数据库
+    mem_limit: 768m
+
 volumes:
   pgdata:
+  pansou:
