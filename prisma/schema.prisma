@@ -297,6 +297,56 @@ model StorageFile {
   @@index([createdAt])
 }
 
+/// 外部 Agent 的独立凭证。与管理员账号 / 后台令牌体系完全隔离。
+/// 明文令牌只在创建时返回一次，库内仅保存查找 ID、盐与 SHA-256(完整令牌 + 盐)。
+model AgentToken {
+  id          String    @id @default(cuid(2)) @db.VarChar(32)
+  name        String    @db.VarChar(100)
+  /// 令牌中的查找 ID（token_<tokenPrefix>.<secret>），用于定位记录
+  tokenPrefix String    @unique @db.VarChar(24)
+  /// SHA-256(完整令牌 + tokenSalt)，十六进制
+  tokenHash   String    @db.VarChar(64)
+  tokenSalt   String    @db.VarChar(32)
+  /// 授权的细粒度资源作用域，空数组视为无权限
+  scopes      String[]  @default([])
+  expiresAt   DateTime? @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  lastUsedAt  DateTime? @db.Timestamptz(3)
+  createdBy   String    @default("") @db.VarChar(50)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime? @updatedAt @db.Timestamptz(3)
+
+  @@index([revokedAt])
+  @@index([createdAt])
+}
+
+/// Agent 调用审计。只记录已识别到令牌的请求（含越权拒绝），不保存原始 IP。
+model AgentAuditLog {
+  id         String   @id @default(cuid(2)) @db.VarChar(32)
+  tokenId    String   @default("") @db.VarChar(32)
+  tokenName  String   @default("") @db.VarChar(100)
+  method     String   @db.VarChar(10)
+  path       String   @db.VarChar(200)
+  scope      String   @default("") @db.VarChar(40)
+  action     String   @default("") @db.VarChar(60)
+  statusCode Int      @default(200)
+  durationMs Int      @default(0)
+  /// SHA-256(IP + 进程随机盐) 的截断值，不可逆
+  ipHash     String   @default("") @db.VarChar(32)
+  /// 调用方通过 X-Agent-Task-Goal 传入的任务意图
+  taskGoal   String   @default("") @db.VarChar(200)
+  targetType String   @default("") @db.VarChar(40)
+  targetId   String   @default("") @db.VarChar(64)
+  before     Json?
+  after      Json?
+  error      String   @default("") @db.VarChar(300)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([tokenId, createdAt])
+  @@index([createdAt])
+  @@index([statusCode, createdAt])
+}
+
 enum FeedbackStatus {
   PENDING
   DONE
