@@ -36,6 +36,7 @@ import {
   TrendingUp,
   Link2,
   Palette,
+  Bot,
 } from "@lucide/vue";
 
 /* =========================================================
@@ -132,6 +133,11 @@ const navItems: NavItem[] = [
     label: "管理员管理",
     path: "/admin/admins",
     icon: Users,
+  },
+  {
+    label: "Agent 授权",
+    path: "/admin/agent-tokens",
+    icon: Bot,
   },
   {
     label: "系统配置",
