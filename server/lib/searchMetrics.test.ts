@@ -11,7 +11,12 @@ const { db } = vi.hoisted(() => ({
 
 vi.mock("#server/lib/prisma", () => ({ prisma: db }));
 
-import { buildLineMetrics, type SearchCallSample } from "./searchMetrics";
+import {
+  buildLineMetrics,
+  buildLineMetricsFromAggregates,
+  type LineCallBucketAggregate,
+  type SearchCallSample,
+} from "./searchMetrics";
 
 beforeEach(() => {
   db.searchCallLog.create.mockReset();
@@ -95,6 +100,48 @@ describe("线路统计汇总", () => {
     expect(metrics.find((line) => line.id === "a")!.lastError?.message).toBe(
       "新错误",
     );
+  });
+
+  it("数据库预聚合结果与逐行计算语义一致", () => {
+    const bucket = (hoursAgo: number): Date =>
+      new Date(Math.floor(at(hoursAgo).getTime() / HOUR_MS) * HOUR_MS);
+    const aggregate = (
+      hoursAgo: number,
+      total: number,
+      success: number,
+      avgDurationMs: number,
+      avgResultCount: number,
+      lastError = "",
+      lastErrorAt: Date | null = null,
+    ): LineCallBucketAggregate => ({
+      apiId: "a",
+      hour: bucket(hoursAgo),
+      total,
+      success,
+      avgDurationMs,
+      avgResultCount,
+      lastError,
+      lastErrorAt,
+    });
+
+    const metrics = buildLineMetricsFromAggregates(
+      [
+        aggregate(1, 2, 1, 200, 5, "新错误", at(1)),
+        aggregate(2, 1, 1, 100, 9),
+      ],
+      lines,
+      { rangeHours: 24, now },
+    );
+
+    const lineA = metrics.find((line) => line.id === "a")!;
+    expect(lineA.total).toBe(3);
+    expect(lineA.success).toBe(2);
+    expect(lineA.successRate).toBeCloseTo(66.7, 1);
+    expect(lineA.avgDurationMs).toBe(167);
+    expect(lineA.avgResultCount).toBeCloseTo(6.3, 1);
+    expect(lineA.buckets.filter((item) => item.total > 0)).toHaveLength(2);
+    expect(lineA.lastError?.message).toBe("新错误");
+    expect(metrics.map((line) => line.id)).toEqual(["a", "b", "c"]);
   });
 
   it("无调用的线路排在最后，成功率越低越靠前", () => {

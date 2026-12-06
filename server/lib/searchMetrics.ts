@@ -162,11 +162,101 @@ export const buildLineMetrics = (
     };
   });
 
+  return sortBySuccessRate(metrics);
+};
+
+/** 数据库按小时聚合后的一行，供大流量场景避免整表拉进内存 */
+export interface LineCallBucketAggregate {
+  apiId: string;
+  hour: Date;
+  total: number;
+  success: number;
+  avgDurationMs: number;
+  avgResultCount: number;
+  lastError: string;
+  lastErrorAt: Date | null;
+}
+
+const sortBySuccessRate = (metrics: SearchLineMetric[]): SearchLineMetric[] =>
   // 有调用的线路按成功率从低到高排，方便先看最不可靠的；没调用的放最后
-  return metrics.sort((a, b) => {
+  metrics.sort((a, b) => {
     if (a.successRate === null && b.successRate === null) return 0;
     if (a.successRate === null) return 1;
     if (b.successRate === null) return -1;
     return a.successRate - b.successRate;
   });
+
+/**
+ * 用数据库预聚合结果构造线路指标，语义与 buildLineMetrics 一致。
+ * 适用于 Agent 接口这类可达性更广、不能把十万行日志读进内存的入口。
+ */
+export const buildLineMetricsFromAggregates = (
+  aggregates: LineCallBucketAggregate[],
+  lines: SearchLineInfo[],
+  options: { rangeHours: number; now: number },
+): SearchLineMetric[] => {
+  const rangeHours = Math.max(1, Math.round(options.rangeHours));
+  const end = Math.floor(options.now / HOUR_MS) * HOUR_MS;
+  const start = end - (rangeHours - 1) * HOUR_MS;
+
+  const byLine = new Map<string, LineCallBucketAggregate[]>();
+  for (const row of aggregates) {
+    const list = byLine.get(row.apiId);
+    if (list) list.push(row);
+    else byLine.set(row.apiId, [row]);
+  }
+
+  const metrics = lines.map((line) => {
+    const rows = byLine.get(line.id) || [];
+    const buckets: SearchLineBucket[] = Array.from(
+      { length: rangeHours },
+      (_, index) => ({ start: start + index * HOUR_MS, total: 0, success: 0 }),
+    );
+
+    let total = 0;
+    let success = 0;
+    let durationWeighted = 0;
+    let resultWeighted = 0;
+    let lastError: { message: string; at: string } | null = null;
+    let lastErrorAt = 0;
+
+    for (const row of rows) {
+      const at = row.hour.getTime();
+      const index = Math.min(
+        rangeHours - 1,
+        Math.max(0, Math.floor((at - start) / HOUR_MS)),
+      );
+      const bucket = buckets[index]!;
+      bucket.total += row.total;
+      bucket.success += row.success;
+
+      total += row.total;
+      success += row.success;
+      durationWeighted += row.avgDurationMs * row.total;
+      resultWeighted += row.avgResultCount * row.total;
+
+      const errorAt = row.lastErrorAt ? new Date(row.lastErrorAt).getTime() : 0;
+      if (errorAt >= lastErrorAt && (row.lastError || row.lastErrorAt)) {
+        lastErrorAt = errorAt;
+        lastError = {
+          message: row.lastError || "调用失败",
+          at: new Date(errorAt).toISOString(),
+        };
+      }
+    }
+
+    return {
+      ...line,
+      total,
+      success,
+      failed: total - success,
+      successRate: total ? round1((success / total) * 100) : null,
+      avgDurationMs: total ? Math.round(durationWeighted / total) : null,
+      avgResultCount: total ? round1(resultWeighted / total) : null,
+      buckets,
+      lastError,
+    };
+  });
+
+  return sortBySuccessRate(metrics);
 };
