@@ -25,6 +25,7 @@ import {
   getArchivedResults,
   normalizeKeyword,
   resultKey,
+  revalidateArchivedLinks,
 } from "./searchArchive";
 
 beforeEach(() => {
@@ -254,10 +255,106 @@ describe("读取归档", () => {
   it("按关键词读取有效记录并限制条数", async () => {
     db.searchArchive.findMany.mockResolvedValueOnce([]);
     await getArchivedResults("abc", 999);
-    expect(db.searchArchive.findMany).toHaveBeenCalledWith(
+
+    const call = db.searchArchive.findMany.mock.calls[0]![0];
+    expect(call.take).toBe(200);
+    expect(call.where.keywords).toEqual({ has: "abc" });
+    expect(call.where.status).toBe(1);
+    expect(call.where.invalidNum).toBe(0);
+  });
+
+  it("按来源形态过滤可信窗口，直链型放宽、换链型收紧", async () => {
+    db.searchArchive.findMany.mockResolvedValueOnce([]);
+    await getArchivedResults("abc");
+
+    const call = db.searchArchive.findMany.mock.calls[0]![0];
+    const branches = call.where.OR as Array<Record<string, unknown>>;
+    expect(branches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sourceKind: "direct" }),
+        expect.objectContaining({ sourceKind: { in: ["resolve", "unknown"] } }),
+        expect.objectContaining({ lastCheckedAt: null }),
+      ]),
+    );
+  });
+});
+
+describe("滚动复检归档", () => {
+  const row = (id: string, url: string) => ({ id, url });
+
+  it("检测服务不可用时整轮跳过，不误判链接", async () => {
+    db.searchArchive.findMany.mockResolvedValueOnce([
+      row("a", "https://pan.quark.cn/s/a"),
+    ]);
+    checkMock.mockResolvedValue({ available: false, statuses: new Map() });
+
+    const summary = await revalidateArchivedLinks();
+
+    expect(summary.skipped).toBe(true);
+    expect(db.searchArchive.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("有效链接刷新核验时间并清零失败次数", async () => {
+    db.searchArchive.findMany.mockResolvedValueOnce([
+      row("a", "https://pan.quark.cn/s/a"),
+    ]);
+    checkMock.mockResolvedValue({
+      available: true,
+      statuses: new Map([["https://pan.quark.cn/s/a", "valid"]]),
+    });
+
+    const summary = await revalidateArchivedLinks();
+
+    expect(summary).toMatchObject({ checked: 1, valid: 1, invalid: 0 });
+    expect(db.searchArchive.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { keywords: { has: "abc" }, status: 1 },
-        take: 200,
+        where: { id: { in: ["a"] } },
+        data: expect.objectContaining({ invalidNum: 0, status: 1 }),
+      }),
+    );
+  });
+
+  it("失效链接累加失败次数，达到阈值后降级", async () => {
+    db.searchArchive.findMany.mockResolvedValueOnce([
+      row("a", "https://pan.quark.cn/s/a"),
+    ]);
+    checkMock.mockResolvedValue({
+      available: true,
+      statuses: new Map([["https://pan.quark.cn/s/a", "invalid"]]),
+    });
+
+    const summary = await revalidateArchivedLinks();
+
+    expect(summary).toMatchObject({ checked: 1, invalid: 1 });
+    expect(db.searchArchive.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ invalidNum: { increment: 1 } }),
+      }),
+    );
+    expect(db.searchArchive.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["a"] }, invalidNum: { gte: 3 } },
+        data: { status: 0 },
+      }),
+    );
+  });
+
+  it("结论未知时只推迟下次复检，不累加失败次数", async () => {
+    db.searchArchive.findMany.mockResolvedValueOnce([
+      row("a", "https://pan.quark.cn/s/a"),
+    ]);
+    checkMock.mockResolvedValue({
+      available: true,
+      statuses: new Map([["https://pan.quark.cn/s/a", "pending"]]),
+    });
+
+    const summary = await revalidateArchivedLinks();
+
+    expect(summary).toMatchObject({ checked: 1, unknown: 1 });
+    expect(db.searchArchive.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["a"] } },
+        data: expect.not.objectContaining({ invalidNum: expect.anything() }),
       }),
     );
   });

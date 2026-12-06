@@ -6,7 +6,8 @@
  */
 import { getProvider } from "./registry";
 import { getStorageType } from "#shared/utils";
-import type { RawSearchResult, SearchConfig } from "./types";
+import { parseJsonObject } from "./mapping";
+import type { RawSearchResult, SearchConfig, LinkMode } from "./types";
 
 export {
   getProvider,
@@ -21,16 +22,35 @@ export type {
   SearchConfig,
   SearchContext,
   SearchProvider,
+  LinkMode,
 } from "./types";
 
 export interface ProviderSearchResult extends RawSearchResult {
   source: string;
   type: string;
+  /** 内部标签，不对外返回 */
+  mode: LinkMode;
 }
+
+/**
+ * 判断线路的链接交付方式（内部标签）。
+ *
+ * 聚合类与网页抓取直接给出网盘链接；通用 API 只要配置了二次换链，
+ * 就按 resolve 处理——宁可保守缩短归档寿命，也不把临时链接当长期资产。
+ */
+export const resolveLinkMode = (config: SearchConfig): LinkMode => {
+  const type = String(config.type || "").trim().toLowerCase();
+  if (type === "pansou" || type === "html") return "direct";
+
+  const fixed = parseJsonObject(config.fixed_params);
+  return fixed.resolve ? "resolve" : "direct";
+};
 
 export interface RunSearchOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** 机器对机器接口：跳过延迟换链，直接返回全部真实链接 */
+  eagerResolve?: boolean;
 }
 
 /**
@@ -54,12 +74,15 @@ export const runProviderSearch = async (
     config,
     signal: options.signal,
     timeoutMs: options.timeoutMs ?? 30_000,
+    eagerResolve: options.eagerResolve,
   });
 
   const count = Math.max(1, Number(config.count) || 10);
+  const mode = resolveLinkMode(config);
   return raw.slice(0, count).map((item) => ({
     ...item,
     source: config.name,
     type: getStorageType(item.url),
+    mode,
   }));
 };

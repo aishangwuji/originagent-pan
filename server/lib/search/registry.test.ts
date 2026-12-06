@@ -19,6 +19,7 @@ import {
   hasProvider,
   listProviderKeys,
   listProviders,
+  resolveLinkMode,
 } from "./index";
 
 describe("搜索线路注册表", () => {
@@ -54,5 +55,37 @@ describe("搜索线路注册表", () => {
   it("hasProvider 区分已注册与未注册", () => {
     expect(hasProvider("api")).toBe(true);
     expect(hasProvider("not-exist")).toBe(false);
+  });
+});
+
+describe("线路内部标签", () => {
+  const base = { name: "test", url: "https://example.com" };
+
+  it("聚合与网页抓取按直链处理", () => {
+    expect(resolveLinkMode({ ...base, type: "pansou" })).toBe("direct");
+    expect(resolveLinkMode({ ...base, type: "html" })).toBe("direct");
+  });
+
+  it("配置了二次换链的通用接口按换链处理", () => {
+    expect(
+      resolveLinkMode({
+        ...base,
+        type: "api",
+        fixed_params: JSON.stringify({ resolve: { url: "https://example.com/detail" } }),
+      }),
+    ).toBe("resolve");
+  });
+
+  it("没有换链配置或配置损坏时回退直链", () => {
+    expect(
+      resolveLinkMode({
+        ...base,
+        type: "api",
+        fixed_params: JSON.stringify({ page: 1 }),
+      }),
+    ).toBe("direct");
+    expect(
+      resolveLinkMode({ ...base, type: "api", fixed_params: "{broken" }),
+    ).toBe("direct");
   });
 });

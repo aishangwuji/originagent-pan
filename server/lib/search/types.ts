@@ -29,6 +29,11 @@ export interface SearchContext {
   signal?: AbortSignal;
   /** 单条线路的总超时 */
   timeoutMs: number;
+  /**
+   * 机器对机器接口要求直接拿到可用链接时置为 true：
+   * 跳过延迟换链预算，全部预换链后再返回。
+   */
+  eagerResolve?: boolean;
 }
 
 export interface RawSearchResult {
@@ -37,6 +42,17 @@ export interface RawSearchResult {
   url: string;
   image?: string;
 }
+
+/**
+ * 内部标签：描述这条线路交付链接的方式。
+ *
+ * - direct：搜索结果本身就是网盘直链（聚合索引、网页抓取）
+ * - resolve：需要二次换链，链接可能来自对方转存后的临时分享
+ * - unknown：历史缓存或无法判断
+ *
+ * 只参与缓存、归档与复检策略，不对外展示。
+ */
+export type LinkMode = "direct" | "resolve" | "unknown";
 
 /** json：后台按通用接口字段渲染；html：按爬虫选择器字段渲染 */
 export type ProviderConfigMode = "json" | "html";

@@ -174,24 +174,32 @@ model ApiList {
 
 /// 全网搜索结果沉淀：一条分享只存一份，关键词存数组，命中的词都能回放
 model SearchArchive {
-  id         String    @id @default(cuid(2)) @db.VarChar(32)
-  keywords   String[]  @default([])
-  urlHash    String    @unique @db.VarChar(40)
-  title      String    @db.Text
-  url        String    @db.Text
-  image      String    @default("") @db.Text
-  shareKey   String    @default("") @db.VarChar(160)
-  source     String    @default("") @db.VarChar(80)
-  panType    String    @default("other") @db.VarChar(20)
-  hitCount   Int       @default(0)
-  invalidNum Int       @default(0) @db.SmallInt
-  status     Int       @default(1) @db.SmallInt
-  lastSeenAt DateTime  @default(now()) @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime? @updatedAt @db.Timestamptz(3)
+  id            String    @id @default(cuid(2)) @db.VarChar(32)
+  keywords      String[]  @default([])
+  urlHash       String    @unique @db.VarChar(40)
+  title         String    @db.Text
+  url           String    @db.Text
+  image         String    @default("") @db.Text
+  shareKey      String    @default("") @db.VarChar(160)
+  source        String    @default("") @db.VarChar(80)
+  panType       String    @default("other") @db.VarChar(20)
+  /// 内部标签：direct = 聚合直链，resolve = 需二次换链，仅用于决定缓存/复检策略
+  sourceKind    String    @default("unknown") @db.VarChar(16)
+  hitCount      Int       @default(0)
+  invalidNum    Int       @default(0) @db.SmallInt
+  status        Int       @default(1) @db.SmallInt
+  lastSeenAt    DateTime  @default(now()) @db.Timestamptz(3)
+  /// 最近一次确认链接有效的时间；只由成功核验刷新，用于判断能否回放
+  lastCheckedAt DateTime? @db.Timestamptz(3)
+  /// 最近一次发起核验的时间；无论结果如何都刷新，用于安排下一轮复检
+  lastAttemptAt DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime? @updatedAt @db.Timestamptz(3)
 
   @@index([status, lastSeenAt])
   @@index([lastSeenAt])
+  @@index([status, lastAttemptAt])
+  @@index([status, sourceKind, lastAttemptAt])
 }
 
 /// 第三方搜索线路每次真实调用的结果，用于管理台展示成功率与延迟

@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
 import { prisma } from "#server/lib/prisma";
 import { checkLinkStatuses } from "#server/lib/pan-check";
+import type { LinkMode } from "#server/lib/search";
 
 /** 单次最多向用户回放多少条归档结果 */
 export const ARCHIVE_SERVE_LIMIT = 200;
-/** 归档命中超过该条数时直接展示归档，不再调用第三方线路 */
-export const ARCHIVE_SKIP_NETWORK_THRESHOLD = 60;
 
 const TITLE_MAX = 500;
 const KEYWORD_MAX = 64;
@@ -13,12 +12,48 @@ const SOURCE_MAX = 80;
 const SHARE_KEY_MAX = 160;
 const PAN_TYPE_MAX = 20;
 
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * 内部归档策略：不同来源形态的可信窗口。
+ *
+ * 这些标签只在服务端流转，不进入接口响应。resolve 型线路的分享往往依赖
+ * 对方转存，寿命短，只保留很短的时间；direct 型是聚合索引里的公开链接，
+ * 可以放宽，但仍要定期复检。
+ */
+const ARCHIVE_FRESH_MS: Record<LinkMode, number> = {
+  direct: 7 * DAY_MS,
+  resolve: 24 * HOUR_MS,
+  unknown: 24 * HOUR_MS,
+};
+
+/** 复检节奏：resolve 型更频繁，direct 型按天抽检 */
+const REVALIDATE_STALE_MS: Record<LinkMode, number> = {
+  direct: 24 * HOUR_MS,
+  resolve: 2 * HOUR_MS,
+  unknown: 2 * HOUR_MS,
+};
+
+/** 连续多少次明确失效后才判定为死链，避免检测服务抖动误杀 */
+const MAX_CHECK_FAILURES = 3;
+/** 单轮复检最多检查多少条，控制第三方检测服务压力 */
+const REVALIDATE_BATCH_SIZE = 80;
+/**
+ * 同一分享在别处刚验证过时，可在这段时间内直接复用结果，避免重复检测。
+ * 超过窗口必须重新检测，不能把历史结论当永久有效。
+ */
+const KNOWN_VALID_REUSE_MS = 6 * HOUR_MS;
+
 export interface ArchiveCandidate {
   title: string;
   url: string;
   image?: string;
   source: string;
   type?: string;
+  /** 内部标签，来自线路层，不会写入响应 */
+  mode?: LinkMode;
 }
 
 export interface ArchivedRow {
@@ -100,6 +135,7 @@ const sha1 = (value: string): string =>
 
 const toRecord = (keyword: string, item: ArchiveCandidate) => {
   const shareKey = extractShareKey(item.url);
+  const now = new Date();
   return {
     keywords: [keyword],
     urlHash: sha1(resultKey(item.url)),
@@ -109,19 +145,45 @@ const toRecord = (keyword: string, item: ArchiveCandidate) => {
     shareKey: shareKey.slice(0, SHARE_KEY_MAX),
     source: String(item.source || "").trim().slice(0, SOURCE_MAX),
     panType: String(item.type || "other").trim().slice(0, PAN_TYPE_MAX),
+    sourceKind: item.mode || "unknown",
     status: 1,
-    lastSeenAt: new Date(),
+    // 写库前刚刚通过一次有效性检测
+    lastCheckedAt: now,
+    lastAttemptAt: now,
+    lastSeenAt: now,
   };
 };
 
-/** 读取命中该关键词的归档结果，按热度与新鲜度排序 */
+/**
+ * 读取命中该关键词、且仍在可信窗口内的归档结果。
+ *
+ * 是否新鲜由内部标签决定：换链型来源只看最近 24 小时，直链型放宽到 7 天。
+ * 旧数据没有 lastCheckedAt 时回退到 lastSeenAt，并按保守窗口过滤。
+ */
 export const getArchivedResults = async (
   keyword: string,
   limit = ARCHIVE_SERVE_LIMIT,
-): Promise<ArchivedRow[]> =>
-  prisma.searchArchive.findMany({
-    where: { keywords: { has: keyword }, status: 1 },
-    orderBy: [{ hitCount: "desc" }, { lastSeenAt: "desc" }],
+): Promise<ArchivedRow[]> => {
+  const now = Date.now();
+  const directCutoff = new Date(now - ARCHIVE_FRESH_MS.direct);
+  const shortCutoff = new Date(now - ARCHIVE_FRESH_MS.resolve);
+
+  return prisma.searchArchive.findMany({
+    where: {
+      keywords: { has: keyword },
+      status: 1,
+      // 一旦出现一次明确失效就先停止回放，后续复检恢复有效时自动重新开放
+      invalidNum: 0,
+      OR: [
+        { sourceKind: "direct", lastCheckedAt: { gte: directCutoff } },
+        {
+          sourceKind: { in: ["resolve", "unknown"] },
+          lastCheckedAt: { gte: shortCutoff },
+        },
+        { lastCheckedAt: null, lastSeenAt: { gte: shortCutoff } },
+      ],
+    },
+    orderBy: [{ lastSeenAt: "desc" }, { hitCount: "desc" }],
     take: Math.max(1, Math.min(limit, ARCHIVE_SERVE_LIMIT)),
     select: {
       id: true,
@@ -133,6 +195,7 @@ export const getArchivedResults = async (
       lastSeenAt: true,
     },
   });
+};
 
 /** 回放归档时累加热度，供排序与淘汰使用 */
 export const touchArchived = (ids: string[]): void => {
@@ -170,20 +233,29 @@ const upsertBatch = async (
           shareKey: record.shareKey,
           source: record.source,
           panType: record.panType,
+          sourceKind: record.sourceKind,
           status: 1,
+          invalidNum: 0,
+          lastCheckedAt: record.lastCheckedAt,
+          lastAttemptAt: record.lastAttemptAt,
           lastSeenAt: record.lastSeenAt,
         };
 
         // 一条分享全局只存一行：已存在时只补充关键词并刷新元信息
         const existing = await prisma.searchArchive.findUnique({
           where: { urlHash: record.urlHash },
-          select: { id: true, keywords: true },
+          select: { id: true, keywords: true, sourceKind: true },
         });
         if (existing) {
           await prisma.searchArchive.update({
             where: { id: existing.id },
             data: {
               ...meta,
+              // 同一分享同时出现在直链源与换链源时，按更宽松的直链策略保存
+              sourceKind:
+                existing.sourceKind === "direct"
+                  ? "direct"
+                  : record.sourceKind,
               keywords: mergeKeyword(existing.keywords, keyword),
             },
           });
@@ -196,13 +268,15 @@ const upsertBatch = async (
           // 并发写入同一分享：重新读取后再补关键词，避免唯一键冲突丢数据
           const again = await prisma.searchArchive.findUnique({
             where: { urlHash: record.urlHash },
-            select: { id: true, keywords: true },
+            select: { id: true, keywords: true, sourceKind: true },
           });
           if (!again) throw err;
           await prisma.searchArchive.update({
             where: { id: again.id },
             data: {
               ...meta,
+              sourceKind:
+                again.sourceKind === "direct" ? "direct" : record.sourceKind,
               keywords: mergeKeyword(again.keywords, keyword),
             },
           });
@@ -245,6 +319,9 @@ export const archiveSearchResults = async (
       where: {
         urlHash: { in: candidates.map((candidate) => candidate.urlHash) },
         status: 1,
+        lastCheckedAt: {
+          gte: new Date(Date.now() - KNOWN_VALID_REUSE_MS),
+        },
       },
       select: { urlHash: true },
     });
@@ -288,4 +365,126 @@ export const archiveSearchResults = async (
   } catch (err) {
     console.warn(`[搜索归档] ${term} 归档异常：`, err);
   }
+};
+
+export interface RevalidateSummary {
+  checked: number;
+  valid: number;
+  invalid: number;
+  unknown: number;
+  /** 检测服务不可用，本轮未做任何判定 */
+  skipped: boolean;
+}
+
+/**
+ * 滚动复检最久未核验的归档链接。
+ *
+ * 只更新内部状态，不对外暴露；连续失效达到阈值后把记录降级为不可回放。
+ * 检测服务不可用时整轮跳过，不能凭一次失败就把链接判死。
+ */
+export const revalidateArchivedLinks = async (
+  options: { limit?: number } = {},
+): Promise<RevalidateSummary> => {
+  const limit = Math.max(
+    1,
+    Math.min(options.limit ?? REVALIDATE_BATCH_SIZE, REVALIDATE_BATCH_SIZE),
+  );
+  const now = new Date();
+  const resolveCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.resolve);
+  const directCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.direct);
+
+  const rows = await prisma.searchArchive.findMany({
+    where: {
+      status: 1,
+      invalidNum: { lt: MAX_CHECK_FAILURES },
+      OR: [
+        {
+          sourceKind: { in: ["resolve", "unknown"] },
+          OR: [
+            { lastAttemptAt: null },
+            { lastAttemptAt: { lt: resolveCutoff } },
+          ],
+        },
+        {
+          sourceKind: "direct",
+          OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: directCutoff } }],
+        },
+      ],
+    },
+    orderBy: [{ lastAttemptAt: { sort: "asc", nulls: "first" } }],
+    take: limit,
+    select: { id: true, url: true },
+  });
+
+  const summary: RevalidateSummary = {
+    checked: 0,
+    valid: 0,
+    invalid: 0,
+    unknown: 0,
+    skipped: false,
+  };
+  if (rows.length === 0) return summary;
+
+  const outcome = await checkLinkStatuses(rows.map((row) => row.url.trim()));
+  if (!outcome.available) {
+    return { ...summary, skipped: true };
+  }
+
+  const validIds: string[] = [];
+  const invalidIds: string[] = [];
+  const unknownIds: string[] = [];
+
+  for (const row of rows) {
+    const state = outcome.statuses.get(row.url.trim()) ?? "unknown";
+    if (state === "valid") validIds.push(row.id);
+    else if (state === "invalid") invalidIds.push(row.id);
+    else unknownIds.push(row.id);
+  }
+
+  const updates: Promise<unknown>[] = [];
+  if (validIds.length > 0) {
+    updates.push(
+      prisma.searchArchive.updateMany({
+        where: { id: { in: validIds } },
+        data: {
+          lastCheckedAt: now,
+          lastAttemptAt: now,
+          invalidNum: 0,
+          status: 1,
+        },
+      }),
+    );
+  }
+  if (unknownIds.length > 0) {
+    // 检测服务给不出结论时不累加失败次数，只推迟到下一轮
+    updates.push(
+      prisma.searchArchive.updateMany({
+        where: { id: { in: unknownIds } },
+        // 不给结论就不延长可信期，只记录尝试时间，避免无法核验的链接被永久回放
+        data: { lastAttemptAt: now },
+      }),
+    );
+  }
+  await Promise.all(updates);
+
+  // 失效计数必须先落库，再按新值判断是否降级，两个 update 不能并发
+  if (invalidIds.length > 0) {
+    await prisma.searchArchive.updateMany({
+      where: { id: { in: invalidIds } },
+      data: { lastAttemptAt: now, invalidNum: { increment: 1 } },
+    });
+    await prisma.searchArchive.updateMany({
+      where: {
+        id: { in: invalidIds },
+        invalidNum: { gte: MAX_CHECK_FAILURES },
+      },
+      data: { status: 0 },
+    });
+  }
+
+  summary.checked = rows.length;
+  summary.valid = validIds.length;
+  summary.invalid = invalidIds.length;
+  summary.unknown = unknownIds.length;
+  return summary;
 };

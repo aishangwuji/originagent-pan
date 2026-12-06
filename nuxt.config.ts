@@ -349,6 +349,7 @@ export default defineNuxtConfig({
     scheduledTasks: {
       "*/10 * * * *": ["source:clean_temp"],
       "*/5 * * * *": ["source:check_account", "source:check_violated"],
+      "*/15 * * * *": ["search:revalidate_archive"],
       "0 * * * *": ["shield:cleanIpData", "shield:cleanBans"],
     },
   },
