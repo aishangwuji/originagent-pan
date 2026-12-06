@@ -39,6 +39,13 @@ import type { PanFile, PanType, TransferResult } from "#server/lib/pan/types";
 import { scheduleAdCleanup } from "#server/lib/pan/ad-filter";
 import { assertBotDefense } from "#server/utils/bot-defense";
 import { toIsDir } from "#server/lib/pan/tree";
+import {
+  isDeferredSearchUrl,
+  resolveDeferredSearchUrl,
+  type DeferredResolveResult,
+} from "#server/lib/search/providers/api";
+import { archiveSearchResults } from "#server/lib/searchArchive";
+import { getStorageType } from "#shared/utils";
 
 const disableSource = async (sourceId: string) => {
   await prisma.source.update({
@@ -1015,12 +1022,45 @@ export default defineEventHandler(async (event) => {
 
   const clientIp = getClientIp(event);
   let sourceUrl = "";
+  let deferredResolved: DeferredResolveResult | null = null;
 
   if (inputUrl) {
     const decryptedUrl = await decryptUrl(inputUrl);
     if (!decryptedUrl)
       throw createError({ statusCode: 400, message: "链接解密失败" });
-    sourceUrl = normalizeShareUrl(decryptedUrl);
+
+    // 搜索结果只预换链了前几条，其余在用户点击时再向第三方换链
+    if (isDeferredSearchUrl(decryptedUrl)) {
+      try {
+        deferredResolved = await resolveDeferredSearchUrl(decryptedUrl);
+      } catch (err: any) {
+        throw createError({
+          statusCode: err?.statusCode || 502,
+          message: err?.message || "获取链接失败",
+        });
+      }
+      if (!deferredResolved) {
+        throw createError({
+          statusCode: 410,
+          message: "搜索结果已过期，请重新搜索",
+        });
+      }
+      sourceUrl = normalizeShareUrl(deferredResolved.url);
+
+      // 延迟换链成功后补一份归档，后续搜索可以直接召回
+      void archiveSearchResults(deferredResolved.keyword, [
+        {
+          title: deferredResolved.title,
+          url: deferredResolved.url,
+          image: deferredResolved.image,
+          source: deferredResolved.source,
+          type: getStorageType(deferredResolved.url),
+          mode: "resolve",
+        },
+      ]);
+    } else {
+      sourceUrl = normalizeShareUrl(decryptedUrl);
+    }
   }
 
   const cacheKey = id ? `source:id:${id}` : `source:url:${sourceUrl}`;

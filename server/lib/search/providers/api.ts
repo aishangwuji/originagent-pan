@@ -15,7 +15,7 @@ import {
 } from "../http";
 import { resolveEnvRefs } from "../env";
 import { getStorageType } from "#shared/utils";
-import { getRedisCache, setRedisCache } from "#server/lib/redis";
+import { getRedis, getRedisCache, setRedisCache } from "#server/lib/redis";
 import { createHash } from "node:crypto";
 
 /** fixed_params 里只给本进程看、不发给第三方的控制项 */
@@ -25,7 +25,23 @@ const CONTROL_KEYS = new Set([
   "resolve",
   "line_timeout_ms",
   "session",
+  "max_resolve",
+  "defer_ttl_sec",
+  "defer_per_minute",
 ]);
+
+/** 延迟换链结果的前缀：用户点击时再由服务端向第三方换链 */
+const DEFERRED_PREFIX = "defer:";
+/** 每次搜索最多预换链多少条；其余留给用户点击时再换 */
+const DEFAULT_MAX_RESOLVE = 3;
+/** 延迟换链上下文的缓存时长，默认 3 小时（略长于搜索结果缓存） */
+const DEFAULT_DEFER_TTL_SEC = 3 * 60 * 60;
+/** 单条线路每分钟最多处理多少次点击换链 */
+const DEFAULT_DEFER_PER_MINUTE = 30;
+/** 已换好的延迟结果在 Redis 中保留 30 分钟，避免重复点击重复消耗额度 */
+const DEFER_RESOLVED_TTL_SEC = 30 * 60;
+/** 点击换链整体超时 */
+const DEFER_RESOLVE_TIMEOUT_MS = 30_000;
 
 const searchCooldowns = new Map<string, number>();
 
@@ -395,25 +411,37 @@ const resolveOnce = async (
   throw new Error("换链任务超时");
 };
 
-const resolveLinks = async (
+/**
+ * 按原始占位串换链，返回「原始 URL → 换链结果」的映射。
+ *
+ * 保留原始键是为了在结果里按原顺序回填，同时方便把预换链和延迟换链混排。
+ */
+const resolveLinkMap = async (
   items: MappedItem[],
   resolve: ResolveConfig,
   ctx: { keyword: string; signal?: AbortSignal; config: any },
-): Promise<RawSearchResult[]> => {
+): Promise<Map<string, RawSearchResult>> => {
   const concurrency = Math.max(1, Number(resolve.concurrency) || 3);
   const timeoutMs = Math.max(1000, Number(resolve.timeout_ms) || 15_000);
   const ttl = Math.max(60, Number(resolve.cache_ttl_sec) || 6 * 3600);
+  const resolved = new Map<string, RawSearchResult>();
   let failed = 0;
 
-  const resolved = await mapLimit(items, concurrency, async (item) => {
-    if (!item.url) return null;
+  await mapLimit(items, concurrency, async (item) => {
+    if (!item.url) return;
     // 前一条已经撞上限流 / 验证码时，不再继续消耗第三方额度
-    if (isCoolingDown(ctx.config)) return null;
-    if (!resolve.force && getStorageType(item.url) !== "other") return stripRaw(item);
+    if (isCoolingDown(ctx.config)) return;
+    if (!resolve.force && getStorageType(item.url) !== "other") {
+      resolved.set(item.url, stripRaw(item));
+      return;
+    }
 
     const key = resolveCacheKey(resolve.url, item.url);
     const cached = await getRedisCache<string>(key);
-    if (cached) return { ...stripRaw(item), url: cached };
+    if (cached) {
+      resolved.set(item.url, { ...stripRaw(item), url: cached });
+      return;
+    }
 
     try {
       const link = await resolveOnce(resolve, item, {
@@ -423,10 +451,9 @@ const resolveLinks = async (
         config: ctx.config,
       });
       await setRedisCache(key, link, ttl);
-      return { ...stripRaw(item), url: link };
+      resolved.set(item.url, { ...stripRaw(item), url: link });
     } catch (err: any) {
       failed++;
-      return null;
     }
   });
 
@@ -435,7 +462,212 @@ const resolveLinks = async (
       `[搜索线路 ${ctx.config.name}] 换链失败 ${failed}/${items.length}`,
     );
   }
-  return resolved.filter((item): item is RawSearchResult => Boolean(item));
+  return resolved;
+};
+
+interface DeferredContext {
+  apiId: string;
+  keyword: string;
+  /** 第三方搜索返回的原始占位串，换链缓存按它做键 */
+  originUrl: string;
+  raw: unknown;
+  title: string;
+  image?: string;
+}
+
+/** 延迟换链完成后返回给调用方的上下文，用于继续转存与归档 */
+export interface DeferredResolveResult {
+  url: string;
+  title: string;
+  image?: string;
+  keyword: string;
+  source: string;
+}
+
+const deferredInflight = new Map<
+  string,
+  Promise<DeferredResolveResult | null>
+>();
+
+const deferredContextKey = (token: string) => `search:defer:${token}`;
+const deferredResolvedKey = (token: string) => `search:defer:resolved:${token}`;
+
+const rawFingerprint = (raw: unknown): string => {
+  try {
+    return JSON.stringify(raw) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+export const isDeferredSearchUrl = (url: string): boolean =>
+  String(url || "").trim().startsWith(DEFERRED_PREFIX);
+
+const deferredTokenOf = (url: string): string => {
+  const value = String(url || "").trim();
+  if (!value.startsWith(DEFERRED_PREFIX)) return "";
+  const token = value.slice(DEFERRED_PREFIX.length);
+  return /^[a-f0-9]{32,64}$/i.test(token) ? token : "";
+};
+
+/** 把一条待换链结果改成延迟结果：只缓存上下文，先给前端一个占位地址 */
+const createDeferredResult = async (
+  config: any,
+  keyword: string,
+  item: MappedItem,
+  ttlSeconds: number,
+): Promise<RawSearchResult> => {
+  const token = createHash("sha1")
+    .update(
+      `${config.id}|${keyword}|${item.url}|${rawFingerprint(item.__raw)}`,
+    )
+    .digest("hex");
+
+  const context: DeferredContext = {
+    apiId: String(config.id),
+    keyword,
+    originUrl: item.url,
+    raw: item.__raw,
+    title: item.title,
+    image: item.image,
+  };
+  await setRedisCache(deferredContextKey(token), context, ttlSeconds);
+
+  return {
+    title: item.title,
+    image: item.image,
+    url: `${DEFERRED_PREFIX}${token}`,
+  };
+};
+
+/** 线路级点击换链预算：限制每分钟真正打第三方的次数 */
+const assertDeferBudget = async (config: any, fixed: any): Promise<void> => {
+  const limit = Math.max(
+    1,
+    Math.floor(Number(fixed?.defer_per_minute) || DEFAULT_DEFER_PER_MINUTE),
+  );
+  const client = await getRedis();
+  if (!client) return;
+
+  const minute = Math.floor(Date.now() / 60_000);
+  const key = `search:defer:rate:${config.id || config.url}:${minute}`;
+  let count: number;
+  try {
+    count = await client.incr(key);
+    if (count === 1) await client.expire(key, 120);
+  } catch {
+    // Redis 故障时不阻断用户取链，只放弃预算控制
+    return;
+  }
+  if (count > limit) {
+    const error = new Error("获取链接过于频繁，请稍后再试") as Error & {
+      statusCode?: number;
+    };
+    error.statusCode = 429;
+    throw error;
+  }
+};
+
+const resolveDeferredToken = async (
+  token: string,
+): Promise<DeferredResolveResult | null> => {
+  const finished = await getRedisCache<DeferredResolveResult>(
+    deferredResolvedKey(token),
+  );
+  if (finished?.url) return finished;
+
+  const context = await getRedisCache<DeferredContext>(
+    deferredContextKey(token),
+  );
+  if (!context?.apiId) return null;
+
+  // 动态引入，避免普通搜索路径在模块加载时就拉起 Prisma
+  const { prisma } = await import("#server/lib/prisma");
+  const config = await prisma.apiList.findUnique({
+    where: { id: context.apiId },
+  });
+  if (!config || config.status !== 1) return null;
+
+  const fixed = resolveEnvRefs(parseJsonObject(config.fixed_params));
+  const resolveConfig = fixed.resolve as ResolveConfig | undefined;
+  if (!resolveConfig) return null;
+
+  await assertDeferBudget(config, fixed);
+  assertNotCoolingDown(config);
+
+  // 部分站点换链与搜索共用同一份会话，点击时也要先握手
+  const session = fixed.session as SessionConfig | undefined;
+  let sessionCookie = "";
+  if (session?.url) {
+    try {
+      sessionCookie = await ensureSession(
+        config,
+        session,
+        DEFER_RESOLVE_TIMEOUT_MS,
+      );
+    } catch (err: any) {
+      console.warn(
+        `[搜索线路 ${config.name}] 点击换链会话初始化失败：${err?.message || err}`,
+      );
+    }
+  }
+
+  const runtimeResolve: ResolveConfig = { ...resolveConfig };
+  if (sessionCookie && !runtimeResolve.cookies) {
+    runtimeResolve.cookies = sessionCookie;
+  }
+
+  const item: MappedItem = {
+    title: context.title,
+    url: context.originUrl,
+    image: context.image,
+    __raw: context.raw,
+  };
+
+  const link = await resolveOnce(runtimeResolve, item, {
+    keyword: context.keyword,
+    timeoutMs: DEFER_RESOLVE_TIMEOUT_MS,
+    config,
+  });
+
+  const result: DeferredResolveResult = {
+    url: link,
+    title: context.title,
+    image: context.image,
+    keyword: context.keyword,
+    source: config.name,
+  };
+
+  await setRedisCache(deferredResolvedKey(token), result, DEFER_RESOLVED_TTL_SEC);
+  const ttl = Math.max(60, Number(resolveConfig.cache_ttl_sec) || 6 * 3600);
+  await setRedisCache(
+    resolveCacheKey(runtimeResolve.url, context.originUrl),
+    link,
+    ttl,
+  );
+  return result;
+};
+
+/**
+ * 用户点击「获取链接」时，把延迟结果真正换成网盘链接。
+ *
+ * 返回 null 表示上下文已过期或线路已删除；换链失败会抛错，由调用方转成
+ * 用户可读的提示。同一 token 的并发点击共享一次换链。
+ */
+export const resolveDeferredSearchUrl = async (
+  url: string,
+): Promise<DeferredResolveResult | null> => {
+  const token = deferredTokenOf(url);
+  if (!token) return null;
+
+  const existing = deferredInflight.get(token);
+  if (existing) return existing;
+
+  const pending = resolveDeferredToken(token).finally(() => {
+    deferredInflight.delete(token);
+  });
+  deferredInflight.set(token, pending);
+  return pending;
 };
 
 const searchViaJson = async (
@@ -536,7 +768,7 @@ export const apiProvider: SearchProvider = {
     configMode: "json",
   },
 
-  async search({ keyword, config, signal, timeoutMs }) {
+  async search({ keyword, config, signal, timeoutMs, eagerResolve }) {
     assertNotCoolingDown(config);
 
     const fixed = resolveEnvRefs(parseJsonObject(config.fixed_params));
@@ -604,7 +836,77 @@ export const apiProvider: SearchProvider = {
       if (sessionCookie && !resolveConfig.cookies) {
         resolveConfig.cookies = sessionCookie;
       }
-      return await resolveLinks(mapped, resolveConfig, ctx);
+
+      const shouldResolve = (item: MappedItem): boolean =>
+        Boolean(resolveConfig.force) || getStorageType(item.url) === "other";
+
+      // 延迟换链依赖 Redis 保存原始条目；没有持久 id、Redis 不可用或调用方
+      // 明确要求直接返回可用链接时，退回全量预换链
+      const deferAvailable =
+        Boolean(config.id) && !eagerResolve && Boolean(await getRedis());
+      const requestedMax =
+        fixed.max_resolve === undefined || fixed.max_resolve === null
+          ? DEFAULT_MAX_RESOLVE
+          : Number(fixed.max_resolve);
+      const maxResolve = deferAvailable
+        ? Math.max(
+            0,
+            Math.min(
+              Number.isFinite(requestedMax)
+                ? Math.floor(requestedMax)
+                : DEFAULT_MAX_RESOLVE,
+              mapped.length,
+            ),
+          )
+        : mapped.length;
+      const deferTtl = Math.max(
+        300,
+        Math.min(
+          Math.floor(Number(fixed.defer_ttl_sec) || DEFAULT_DEFER_TTL_SEC),
+          24 * 3600,
+        ),
+      );
+
+      const eager: MappedItem[] = [];
+      const deferred: MappedItem[] = [];
+      let resolveCount = 0;
+      for (const item of mapped) {
+        if (!shouldResolve(item)) continue;
+        if (resolveCount < maxResolve) {
+          eager.push(item);
+          resolveCount += 1;
+        } else {
+          deferred.push(item);
+        }
+      }
+
+      const resolvedMap = await resolveLinkMap(eager, resolveConfig, ctx);
+
+      const deferredResults = new Map<string, RawSearchResult>();
+      if (deferred.length > 0) {
+        const settled = await Promise.allSettled(
+          deferred.map((item) =>
+            createDeferredResult(config, keyword, item, deferTtl),
+          ),
+        );
+        settled.forEach((result, index) => {
+          if (result.status === "fulfilled") {
+            deferredResults.set(deferred[index]!.url, result.value);
+          }
+        });
+      }
+
+      // 按原始顺序回填：直链原样返回，预换链用换链结果，其余用延迟占位
+      const output: RawSearchResult[] = [];
+      for (const item of mapped) {
+        if (!shouldResolve(item)) {
+          output.push(stripRaw(item));
+          continue;
+        }
+        const value = resolvedMap.get(item.url) || deferredResults.get(item.url);
+        if (value) output.push(value);
+      }
+      return output;
     }
     return mapped.map(stripRaw);
   },

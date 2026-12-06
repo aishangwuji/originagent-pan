@@ -49,10 +49,19 @@ export default defineEventHandler(async (event) => {
           const key = resultKey(item.url);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push(item);
+          // 只返回对外字段，内部标签不进入响应
+          results.push({
+            title: item.title,
+            url: item.url,
+            image: item.image,
+            source: item.source,
+            type: item.type,
+          });
         }
       },
       controller.signal,
+      // 机器对机器调用没有“点击”这一步，必须直接返回可用链接
+      { eagerResolve: true },
     );
   } catch (err) {
     if (results.length === 0) {

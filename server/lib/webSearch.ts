@@ -4,7 +4,7 @@ import { encryptUrl } from "#server/lib/crypto";
 import { recordSearchCall } from "#server/lib/searchMetrics";
 import { removeUrlsStrict, limitUnicodeString } from "#server/utils/source";
 import { runProviderSearch } from "#server/lib/search";
-import type { SearchConfig } from "#server/lib/search";
+import type { SearchConfig, LinkMode } from "#server/lib/search";
 
 export interface WebSearchResult {
   title: string;
@@ -12,6 +12,8 @@ export interface WebSearchResult {
   image?: string;
   source: string;
   type: string;
+  /** 内部标签，只用于缓存与归档策略，不写入接口响应 */
+  mode?: LinkMode;
 }
 
 /** 单条线路的整体超时（含二次换链），线路可在 fixed_params 里用 line_timeout_ms 覆盖 */
@@ -59,6 +61,7 @@ const runLine = (
   config: SearchConfig,
   keyword: string,
   externalSignal?: AbortSignal,
+  eagerResolve?: boolean,
 ): Promise<WebSearchResult[] | null> => {
   const timeoutMs = resolveLineTimeout(config);
   const controller = new AbortController();
@@ -71,6 +74,7 @@ const runLine = (
     runProviderSearch(config, keyword, {
       signal,
       timeoutMs,
+      eagerResolve,
     }),
     timeoutMs,
   ).finally(() => clearTimeout(timer));
@@ -81,8 +85,10 @@ export const testWebSearchConfig = async (
   config: SearchConfig,
   keyword: string,
 ): Promise<WebSearchResult[]> => {
+  // 测试时跳过延迟换链预算，直接返回全部真实链接便于核对
   return await runProviderSearch(config, keyword, {
     timeoutMs: resolveLineTimeout(config),
+    eagerResolve: true,
   });
 };
 
@@ -96,6 +102,7 @@ export async function webSearchConcurrent(
   keyword: string,
   onResult: (results: WebSearchResult[]) => void,
   signal?: AbortSignal,
+  options: { eagerResolve?: boolean } = {},
 ): Promise<number> {
   const configs = await prisma.apiList.findMany({
     where: { status: 1 },
@@ -114,7 +121,10 @@ export async function webSearchConcurrent(
     const chunkPromises = chunk.map(async (config) => {
       if (signal?.aborted) return;
 
-      const lockKey = `${config.name}:${keyword}`;
+      const eager = Boolean(options.eagerResolve);
+      // 延迟换链与直接换链的结果形态不同，缓存与单飞锁都必须隔离，
+      // 否则机器接口可能读到用户搜索留下的延迟占位。
+      const lockKey = `${eager ? "eager:" : ""}${config.name}:${keyword}`;
       const cacheKey = `webSearch:${lockKey}`;
 
       // 一级防御：同一线路同一关键词正在跑，共享同一个 Promise
@@ -139,7 +149,12 @@ export async function webSearchConcurrent(
         const startedAt = Date.now();
         let items: WebSearchResult[] | null;
         try {
-          items = await runLine(config, keyword, signal);
+          items = await runLine(
+            config,
+            keyword,
+            signal,
+            options.eagerResolve,
+          );
         } catch (err: any) {
           if (!signal?.aborted) {
             recordSearchCall({

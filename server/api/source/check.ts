@@ -8,6 +8,7 @@ import {
   checkLinkStatuses,
   type PanCheckLinkStatus,
 } from "#server/lib/pan-check";
+import { isDeferredSearchUrl } from "#server/lib/search/providers/api";
 
 // 有效链接状态缓存 2 小时（key 为前端传入的原始标识：id 或加密后的 url）
 const LINK_STATUS_CACHE_TTL = 60 * 60 * 2;
@@ -94,9 +95,13 @@ export default defineEventHandler(async (event) => {
       const decryptedList = await decryptUrls(missedUrls);
       missedUrls.forEach((u, i) => {
         const decrypted = decryptedList[i];
-        if (decrypted) {
-          pendingCheck.push([decrypted, u, urlCacheKey(u)]);
+        if (!decrypted) return;
+        // 延迟换链占位符还没有真实链接，不送检测服务
+        if (isDeferredSearchUrl(decrypted)) {
+          statuses[u] = "unknown";
+          return;
         }
+        pendingCheck.push([decrypted, u, urlCacheKey(u)]);
       });
     }
   }

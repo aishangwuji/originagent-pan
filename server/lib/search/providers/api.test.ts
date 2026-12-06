@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 换链结果缓存放内存，避免测试触达 ioredis
-const { resolveCache } = vi.hoisted(() => ({
+const { resolveCache, deferRate } = vi.hoisted(() => ({
   resolveCache: new Map<string, unknown>(),
+  deferRate: { count: 1 },
 }));
 
 vi.mock("#server/lib/redis", () => ({
@@ -10,7 +11,17 @@ vi.mock("#server/lib/redis", () => ({
   setRedisCache: vi.fn(async (key: string, value: unknown) => {
     resolveCache.set(key, value);
   }),
+  getRedis: vi.fn(async () => ({
+    incr: vi.fn(async () => deferRate.count),
+    expire: vi.fn(async () => 1),
+  })),
 }));
+const { prismaMock } = vi.hoisted(() => ({
+  prismaMock: {
+    apiList: { findUnique: vi.fn() },
+  },
+}));
+vi.mock("#server/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("axios", () => ({ default: vi.fn() }));
 // 避免测试加载 prisma 等无关依赖
 vi.mock("#server/utils/source", () => ({
@@ -21,7 +32,11 @@ vi.mock("#server/utils/source", () => ({
 }));
 
 import axios from "axios";
-import { apiProvider } from "./api";
+import {
+  apiProvider,
+  isDeferredSearchUrl,
+  resolveDeferredSearchUrl,
+} from "./api";
 import type { SearchConfig } from "../types";
 
 const mockedAxios = axios as unknown as ReturnType<typeof vi.fn>;
@@ -42,6 +57,8 @@ describe("api 线路：通用 JSON 接口", () => {
   beforeEach(() => {
     mockedAxios.mockReset();
     resolveCache.clear();
+    deferRate.count = 1;
+    prismaMock.apiList.findUnique.mockReset();
     vi.unstubAllGlobals();
     delete process.env.DEMO_API_TOKEN;
   });
@@ -150,6 +167,194 @@ describe("api 线路：通用 JSON 接口", () => {
     ]);
     // 第二次开始都是换链接口，且带上了原始条目的 id
     expect(mockedAxios.mock.calls[1]![0].data).toEqual({ id: "id-A" });
+  });
+
+  it("配置 max_resolve 后只预换前 N 条，其余点击时再换", async () => {
+    const rawItems = Array.from({ length: 5 }, (_, i) => ({
+      name: `片${i + 1}`,
+      id: `id-${i + 1}`,
+    }));
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/search")) {
+        return { status: 200, data: { data: rawItems }, headers: {} };
+      }
+      const body =
+        typeof options.data === "string" ? JSON.parse(options.data) : options.data;
+      return {
+        status: 200,
+        data: { url: `https://pan.quark.cn/s/${body.id}` },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      id: "line-defer",
+      count: 5,
+      fixed_params: JSON.stringify({
+        max_resolve: 2,
+        resolve: {
+          url: "https://demo.test/resolve",
+          method: "POST",
+          body: { id: "{item.id}" },
+          result_path: "url",
+        },
+      }),
+      field_map: JSON.stringify({
+        list_path: "data",
+        fields: { title: "name", url: "id" },
+      }),
+    });
+
+    const results = await apiProvider.search({
+      keyword: "测试",
+      config,
+      timeoutMs: 5000,
+    });
+
+    expect(results).toHaveLength(5);
+    expect(results.slice(0, 2).map((item) => item.url)).toEqual([
+      "https://pan.quark.cn/s/id-1",
+      "https://pan.quark.cn/s/id-2",
+    ]);
+    for (const item of results.slice(2)) {
+      expect(isDeferredSearchUrl(item.url)).toBe(true);
+    }
+    // 搜索 1 次 + 预换链 2 次；其余留到点击时再打第三方
+    expect(mockedAxios).toHaveBeenCalledTimes(3);
+
+    prismaMock.apiList.findUnique.mockResolvedValue({
+      id: "line-defer",
+      name: "demo",
+      type: "api",
+      url: "https://demo.test/search?q={keyword}",
+      status: 1,
+      fixed_params: config.fixed_params,
+    });
+
+    const before = mockedAxios.mock.calls.length;
+    const resolved = await resolveDeferredSearchUrl(results[2]!.url);
+    expect(resolved?.url).toBe("https://pan.quark.cn/s/id-3");
+    expect(resolved?.keyword).toBe("测试");
+    expect(resolved?.source).toBe("demo");
+    expect(mockedAxios.mock.calls.length).toBe(before + 1);
+
+    // 重复点击直接回放已换好的结果，不再消耗第三方额度
+    const again = await resolveDeferredSearchUrl(results[2]!.url);
+    expect(again?.url).toBe("https://pan.quark.cn/s/id-3");
+    expect(mockedAxios.mock.calls.length).toBe(before + 1);
+
+    // 上下文过期或伪造的 token 返回 null，由接口转成“请重新搜索”
+    await expect(
+      resolveDeferredSearchUrl(`defer:${"a".repeat(40)}`),
+    ).resolves.toBeNull();
+  });
+
+  it("点击换链超过线路每分钟预算时快速拒绝", async () => {
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/search")) {
+        return {
+          status: 200,
+          data: { data: [{ name: "A", id: "id-A" }] },
+          headers: {},
+        };
+      }
+      return {
+        status: 200,
+        data: { url: "https://pan.quark.cn/s/id-A" },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      id: "line-budget",
+      count: 1,
+      fixed_params: JSON.stringify({
+        max_resolve: 0,
+        resolve: {
+          url: "https://demo.test/resolve",
+          method: "POST",
+          body: { id: "{item.id}" },
+          result_path: "url",
+        },
+      }),
+      field_map: JSON.stringify({
+        list_path: "data",
+        fields: { title: "name", url: "id" },
+      }),
+    });
+
+    const results = await apiProvider.search({
+      keyword: "预算",
+      config,
+      timeoutMs: 5000,
+    });
+    // 预算为 0 时全部延迟，搜索阶段不产生任何换链请求
+    expect(isDeferredSearchUrl(results[0]!.url)).toBe(true);
+    expect(mockedAxios).toHaveBeenCalledTimes(1);
+
+    prismaMock.apiList.findUnique.mockResolvedValue({
+      id: "line-budget",
+      name: "demo",
+      type: "api",
+      url: "https://demo.test/search?q={keyword}",
+      status: 1,
+      fixed_params: config.fixed_params,
+    });
+    deferRate.count = 31;
+
+    await expect(
+      resolveDeferredSearchUrl(results[0]!.url),
+    ).rejects.toThrow(/过于频繁/);
+    expect(mockedAxios).toHaveBeenCalledTimes(1);
+  });
+
+  it("机器调用要求直接拿链接时不产生延迟占位", async () => {
+    mockedAxios.mockImplementation(async (options: any) => {
+      if (String(options.url).includes("/search")) {
+        return {
+          status: 200,
+          data: { data: [{ name: "A", id: "id-A" }] },
+          headers: {},
+        };
+      }
+      const body =
+        typeof options.data === "string" ? JSON.parse(options.data) : options.data;
+      return {
+        status: 200,
+        data: { url: `https://pan.quark.cn/s/${body.id}` },
+        headers: {},
+      };
+    });
+
+    const config = baseConfig({
+      id: "line-internal",
+      count: 1,
+      fixed_params: JSON.stringify({
+        max_resolve: 0,
+        resolve: {
+          url: "https://demo.test/resolve",
+          method: "POST",
+          body: { id: "{item.id}" },
+          result_path: "url",
+        },
+      }),
+      field_map: JSON.stringify({
+        list_path: "data",
+        fields: { title: "name", url: "id" },
+      }),
+    });
+
+    const results = await apiProvider.search({
+      keyword: "内部",
+      config,
+      timeoutMs: 5000,
+      eagerResolve: true,
+    });
+
+    expect(results).toEqual([
+      { title: "A", url: "https://pan.quark.cn/s/id-A" },
+    ]);
+    expect(mockedAxios).toHaveBeenCalledTimes(2);
   });
 
   it("已是网盘链接的结果不会重复换链", async () => {
