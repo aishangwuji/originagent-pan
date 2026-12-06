@@ -9,6 +9,9 @@ import {
   type PanCheckLinkStatus,
 } from "#server/lib/pan-check";
 import { isDeferredSearchUrl } from "#server/lib/search/providers/api";
+import { readJsonBodyLimited } from "#server/lib/read-body";
+import { consumeDailyQuota } from "#server/lib/daily-quota";
+import { getClientIp } from "#server/lib/client-ip";
 
 // 有效链接状态缓存 2 小时（key 为前端传入的原始标识：id 或加密后的 url）
 const LINK_STATUS_CACHE_TTL = 60 * 60 * 2;
@@ -28,7 +31,22 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 405, message: "不支持的请求方法" });
   }
 
-  const body = await readBody(event);
+  const quota = await consumeDailyQuota(
+    "source-check",
+    getClientIp(event),
+    300,
+  );
+  if (!quota.allowed) {
+    setResponseHeader(event, "retry-after", 3600);
+    throw createError({
+      statusCode: 429,
+      message: "今日检测次数已达上限，请明天再试",
+    });
+  }
+
+  const body = await readJsonBodyLimited<{ ids?: unknown; urls?: unknown }>(
+    event,
+  );
   const { ids, urls } = body || {};
 
   const idInputs = sanitizeInputs(ids);

@@ -5,7 +5,8 @@ import {
   issueCaptchaPassToken,
   verifyCaptchaToken,
 } from "#server/lib/bot-defense";
-import { getClientIp } from "#server/lib/geturl-record";
+import { getClientIp } from "#server/lib/client-ip";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 
 /**
  * 公开的人机验证接口（无需后台登录）
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 405, message: "请求方法错误" });
   }
 
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{ token?: unknown }>(event);
 
   const config = await getBotDefenseConfig();
   if (config.captchaType === "none") {

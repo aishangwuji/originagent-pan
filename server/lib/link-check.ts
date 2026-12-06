@@ -98,7 +98,10 @@ const requestBatch = async (
       `${server}${CHECK_PATH}`,
       { items },
       {
-        httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+        httpsAgent: new https.Agent({
+          // 默认校验证书；自建检测服务使用自签名证书时需显式开启降级
+          rejectUnauthorized: process.env.PANCHECK_INSECURE_TLS !== "1",
+        }),
         headers: {
           "Content-Type": "application/json",
           ...BROWSER_HEADERS,

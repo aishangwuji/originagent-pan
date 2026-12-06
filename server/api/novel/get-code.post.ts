@@ -1,4 +1,5 @@
 import { getRedisCache, setRedisCache } from "#server/lib/redis";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 import {
   getRandomBaiduCookie,
   buildQuery,
@@ -16,7 +17,11 @@ const CACHE_TTL_SECONDS = CACHE_TTL_DAYS * 24 * 60 * 60; // 2592000
  * 缓存策略：按 bookId 缓存
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{
+    book_id?: string | number;
+    content_title?: string;
+    content_author?: string;
+  }>(event);
   const bookId = body?.book_id;
   const contentTitle = body?.content_title || "";
   const contentAuthor = body?.content_author || "";

@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const h = vi.hoisted(() => ({
-  /** readBody 轮询下标，用于给并发请求分配不同 body */
+  /** 请求体轮询下标，用于给并发请求分配不同 body */
   bodyCursor: 0,
   bodies: [] as any[],
   /** 转存实际执行次数（= getRandomAccountByType 调用次数） */
@@ -93,13 +93,16 @@ vi.mock("#server/utils/bot-defense", () => ({
   assertBotDefense: async () => {},
 }));
 
+vi.mock("#server/lib/read-body", () => ({
+  readJsonBodyLimited: async () => {
+    const list = h.bodies;
+    const body = list[h.bodyCursor % list.length];
+    h.bodyCursor++;
+    return body;
+  },
+}));
+
 vi.stubGlobal("defineEventHandler", (fn: any) => fn);
-vi.stubGlobal("readBody", async () => {
-  const list = h.bodies;
-  const body = list[h.bodyCursor % list.length];
-  h.bodyCursor++;
-  return body;
-});
 vi.stubGlobal("createError", (options: any) =>
   Object.assign(new Error(options?.message ?? "error"), options),
 );
@@ -114,7 +117,7 @@ function makeEvent() {
   } as any;
 }
 
-/** 设定本次请求依次使用的 body（按 readBody 调用顺序轮询） */
+/** 设定本次请求依次使用的 body（按请求体读取顺序轮询） */
 function queueBodies(...bodies: any[]) {
   h.bodies = bodies;
   h.bodyCursor = 0;

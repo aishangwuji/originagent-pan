@@ -4,9 +4,10 @@
 import axios from "axios";
 import https from "https";
 
-// 跳过 TLS 证书校验（支持自签名证书的 https 接口）
+// 默认校验证书；自建检测服务使用自签名证书时，显式设置
+// PANCHECK_INSECURE_TLS=1 才会跳过校验（会失去中间人防护）
 const insecureAgent = new https.Agent({
-  rejectUnauthorized: false,
+  rejectUnauthorized: process.env.PANCHECK_INSECURE_TLS !== "1",
 });
 
 const REQUEST_TIMEOUT = 8000;

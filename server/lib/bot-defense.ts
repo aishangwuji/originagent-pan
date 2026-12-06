@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { getConfigValue } from "#server/lib/configCache";
+import { getAdminSecret } from "#server/lib/secret";
 
 /**
  * BOT 防御核心库（纯逻辑，不依赖 h3 / nitro 自动导入，可直接被 vitest 测试）
@@ -74,10 +75,16 @@ export const BOT_DEFENSE_MIN_TTL = 1;
 export const BOT_DEFENSE_MAX_TTL = 24 * 60;
 
 export const DEFAULT_BOT_DEFENSE_CONFIG: BotDefenseConfig = {
-  captchaType: "none",
+  // 默认按 Turnstile 配置：管理员填入密钥后立即生效，不再需要额外打开开关。
+  // 密钥未配置时，assertBotDefense 会跳过验证码校验，但仍执行每日配额兜底。
+  captchaType: "turnstile",
   siteKey: "",
   secretKey: "",
-  protectedApis: [],
+  protectedApis: [
+    "/api/source/geturl",
+    "/api/source/tree",
+    "/api/ai-search",
+  ],
   verifyTtlMinutes: 60,
 };
 
@@ -390,13 +397,7 @@ export async function getBotDefenseConfig(): Promise<BotDefenseConfig> {
  * 令牌格式：base64url(payload).base64url(hmac-sha256(payload))
  */
 export function getBotDefenseSecret(): string {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret) {
-    throw new Error(
-      "[bot-defense] ADMIN_SECRET 环境变量未设置，请在 .env 或部署环境中配置",
-    );
-  }
-  return secret;
+  return getAdminSecret();
 }
 
 const safeEqualStr = (a: string, b: string): boolean => {

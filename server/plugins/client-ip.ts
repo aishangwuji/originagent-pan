@@ -1,16 +1,17 @@
-import { normalizeClientIp } from "#server/lib/request-guard";
+import { resolveClientIp } from "#server/lib/client-ip";
 
 /**
- * 让 nuxt-api-shield 使用真实客户端 IP 计数。
+ * 在请求最早期解析客户端 IP，并写入 event.context.clientAddress。
  *
- * Cloudflare 会把客户端自带的 X-Forwarded-For 原样保留并追加真实 IP，
- * h3 默认取最左值，攻击者换一个伪造值就能拿到新的限流桶。
- * CF-Connecting-IP 是 Cloudflare 写入的单值地址，且源站只接受 Cloudflare 回源，
- * 所以在 request 钩子里提前覆盖 clientAddress，优先级高于 shield 里的 XFF 解析。
+ * h3 的 getRequestIP 与 nuxt-api-shield 都会优先读取这个值。
+ * 解析规则见 server/lib/client-ip.ts：
+ * - 直连对端不可信时，完全忽略 X-Forwarded-For / CF-Connecting-IP；
+ * - 只有对端属于 TRUSTED_PROXY_IPS 时，才从 XFF 右侧取第一个非可信地址；
+ * - 不再使用可被客户端伪造的最左值。
  */
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook("request", (event) => {
-    const clientIp = normalizeClientIp(getHeader(event, "cf-connecting-ip"));
+    const clientIp = resolveClientIp(event);
     if (clientIp) {
       event.context.clientAddress = clientIp;
     }

@@ -5,6 +5,7 @@ import {
   fetchBaiduNovel,
   parseJsonSafe,
 } from "#server/utils/novel";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 
 /**
  * 小说搜索
@@ -12,7 +13,7 @@ import {
  * 对接百度 pan.baidu.com/api/unisearch?scene=public_novel
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{ query?: string }>(event);
   const query = (body?.query || "").trim();
 
   if (!query) {

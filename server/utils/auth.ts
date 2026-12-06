@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import "dotenv/config";
+import { getAdminSecret } from "#server/lib/secret";
 
 /** access token 有效期（秒）：1 小时 */
 export const ACCESS_TOKEN_TTL = 60 * 60;
@@ -26,15 +27,7 @@ export interface VerifiedToken {
   jti: string;
 }
 
-const getSecret = (): string => {
-  const SECRET = process.env.ADMIN_SECRET;
-  if (!SECRET) {
-    throw new Error(
-      "[auth] ADMIN_SECRET 环境变量未设置，请在 .env 或部署环境中配置",
-    );
-  }
-  return SECRET;
-};
+const getSecret = (): string => getAdminSecret();
 
 /**
  * refresh token 使用由 ADMIN_SECRET 派生的独立密钥。

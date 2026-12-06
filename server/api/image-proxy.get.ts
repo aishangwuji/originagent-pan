@@ -35,6 +35,27 @@ const WHITELIST_SET = new Set([
   "bgmimg.anibt.net",
 ]);
 
+/** 允许代理的栅格图片类型（明确排除 image/svg+xml：SVG 可携带脚本） */
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
+  "image/png",
+  "image/x-png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/apng",
+  "image/bmp",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+]);
+
+/** 归一化 Content-Type：小写、去参数 */
+function normalizeContentType(value: string | null): string {
+  return (value || "").split(";")[0]!.trim().toLowerCase();
+}
+
 /**
  * 严格验证 Hostname 是否合法
  */
@@ -175,19 +196,27 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 413, message: "图片体积过大，拒绝代理" });
     }
 
-    const contentType =
-      res.headers.get("Content-Type") || "application/octet-stream";
+    const contentType = normalizeContentType(
+      res.headers.get("Content-Type"),
+    );
 
-    // 🔒 安全限制：只允许真正的 image 类型通过，防止白名单网站被篡改后用来代理木马脚本文件
-    if (
-      !contentType.startsWith("image/") &&
-      contentType !== "application/octet-stream"
-    ) {
+    // 🔒 只允许真正的栅格图片通过：
+    // - application/octet-stream 无法判断内容，可能被用来托管任意文件
+    // - image/svg+xml 可内嵌脚本，同源直接打开时等同 XSS
+    if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
       await res.body?.cancel();
       throw createError({ statusCode: 415, message: "不支持的响应媒体类型" });
     }
 
     setResponseHeader(event, "Content-Type", contentType);
+    setResponseHeader(event, "X-Content-Type-Options", "nosniff");
+    setResponseHeader(event, "Content-Disposition", "inline");
+    setResponseHeader(event, "Cross-Origin-Resource-Policy", "same-origin");
+    setResponseHeader(
+      event,
+      "Content-Security-Policy",
+      "default-src 'none'; sandbox",
+    );
     setResponseHeader(
       event,
       "Cache-Control",

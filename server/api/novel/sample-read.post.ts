@@ -4,13 +4,14 @@ import {
   fetchBaiduNovel,
   parseBaiduNovelResponse,
 } from "#server/utils/novel";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 
 /**
  * 小说试读
  * POST /api/novel/sample-read  body: { book_id }
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{ book_id?: string | number }>(event);
   const bookId = body?.book_id;
   if (!bookId) {
     throw createError({ statusCode: 400, message: "缺少 book_id" });

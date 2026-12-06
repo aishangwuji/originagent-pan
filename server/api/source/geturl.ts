@@ -19,6 +19,7 @@ import { GuangyaClient } from "@netdisk-sdk/guangya-sdk";
 import type { IGuangyaFile } from "@netdisk-sdk/guangya-sdk";
 import { C139Client } from "@netdisk-sdk/c139-sdk";
 import { getRedisCache, setRedisCache } from "#server/lib/redis";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 import { getClientByAccount } from "#server/lib/pan-instance";
 import { getRandomAccountByType } from "#server/lib/accountCache";
 import type { PanAccount } from "#server/lib/accountCache";
@@ -1008,7 +1009,10 @@ export default defineEventHandler(async (event) => {
   // BOT 防御闸门：未启用时直接放行，启用后需携带有效通行令牌
   await assertBotDefense(event, "/api/source/geturl");
 
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{
+    url?: string;
+    id?: string;
+  }>(event);
   let inputUrl = body.url as string | undefined;
   let id = body.id as string | undefined;
 

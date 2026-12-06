@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const similar = query.similar === "1" || query.similar === "true";
 
-  const source = await prisma.source.findUnique({
+  const source = await prisma.source.findFirst({
     select: {
       id: true,
       cid: true,
@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
       isSelf: true,
       status: true,
     },
-    where: { id },
+    where: { id, status: 1 },
   });
 
   if (!source) {

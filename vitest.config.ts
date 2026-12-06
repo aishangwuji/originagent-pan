@@ -1,8 +1,26 @@
 import path from "node:path";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * h3 是 Nuxt/Nitro 的传递依赖，pnpm 不会把它提升到根 node_modules。
+ * 单元测试需要直接导入 h3（createError 等），这里按 .pnpm 目录解析。
+ */
+function resolveH3Entry(): string {
+  const pnpmDir = path.join(root, "node_modules", ".pnpm");
+  if (!fs.existsSync(pnpmDir)) return "h3";
+  const dir = fs
+    .readdirSync(pnpmDir)
+    .filter((name) => name.startsWith("h3@"))
+    .sort()
+    .pop();
+  return dir
+    ? path.join(pnpmDir, dir, "node_modules", "h3", "dist", "index.mjs")
+    : "h3";
+}
 
 /**
  * vitest 独立配置
@@ -17,6 +35,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
+      // h3 由 Nuxt/Nitro 提供，pnpm 提升后不在根 node_modules
+      h3: resolveH3Entry(),
       // Nitro 端别名
       "#server": path.resolve(root, "server"),
       "#shared": path.resolve(root, "shared"),

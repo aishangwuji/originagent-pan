@@ -6,8 +6,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "缺少公告ID" });
   }
 
-  const announcement = await prisma.announcement.findUnique({
-    where: { id },
+  const announcement = await prisma.announcement.findFirst({
+    where: { id, status: "ACTIVE" },
     select: {
       id: true,
       title: true,

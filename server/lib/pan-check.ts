@@ -144,7 +144,8 @@ export const submitCheckRequest = async (
 
   try {
     const agent = new https.Agent({
-      rejectUnauthorized: false,
+      // 默认校验证书；仅在明确配置时允许自签名检测服务
+      rejectUnauthorized: process.env.PANCHECK_INSECURE_TLS !== "1",
     });
     const res = await axios.post<PanCheckCheckResult>(
       `${serverUrl.replace(/\/$/, "")}/api/v1/links/check`,

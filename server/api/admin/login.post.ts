@@ -17,6 +17,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "用户名或密码格式错误" });
   }
 
+  // 早期版本可能创建过 admin/admin，这里直接拒绝，
+  // 强制使用 seed-admin 重新设置强密码。
+  if (username === "admin" && password === "admin") {
+    throw createError({
+      statusCode: 403,
+      message: "默认管理员口令已禁用，请重新设置管理员密码",
+    });
+  }
+
   const admin = await prisma.admin.findUnique({
     where: { username },
   });

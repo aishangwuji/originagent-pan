@@ -11,6 +11,7 @@ import { getAiSearchConfig } from "#server/api/admin/config/ai-search";
 import { getStorageTypeFriend } from "#shared/utils";
 import type { PanFilter } from "#shared/utils";
 import { searchExaWeb } from "#server/lib/exaSearch";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 
 const siteHost = process.env.SITE_HOST || "";
 
@@ -399,7 +400,7 @@ export default defineEventHandler(async (event) => {
   const onClientClose = () => abortController.abort();
   event.node.res.once("close", onClientClose);
 
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited(event);
 
   const history = parseConversation(body);
   const latestUserMessage = history[history.length - 1]!.content;

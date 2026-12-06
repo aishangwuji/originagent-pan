@@ -15,6 +15,8 @@ import {
   isAllowedRequestSource,
   validateSearchKeyword,
 } from "#server/lib/request-guard";
+import { consumeDailyQuota } from "#server/lib/daily-quota";
+import { getClientIp } from "#server/lib/client-ip";
 
 const filterSearchResults = (
   items: WebSearchResult[],
@@ -41,6 +43,19 @@ export default defineEventHandler(async (event) => {
   const checked = validateSearchKeyword(getQuery(event).title);
   if (!checked.ok) {
     throw createError({ statusCode: 400, message: checked.message });
+  }
+
+  const quota = await consumeDailyQuota(
+    "web-search",
+    getClientIp(event),
+    200,
+  );
+  if (!quota.allowed) {
+    setResponseHeader(event, "retry-after", 3600);
+    throw createError({
+      statusCode: 429,
+      message: "今日搜索次数已达上限，请明天再试",
+    });
   }
 
   const keyword = checked.keyword;

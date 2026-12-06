@@ -122,8 +122,9 @@ export default defineNuxtConfig({
           attempts: 0,
         },
         security: {
-          // 不使用CDN请修改成false
-          trustXForwardedFor: true,
+          // 客户端 IP 由 server/plugins/client-ip.ts 统一解析并写入 clientAddress。
+          // 这里必须为 false：否则框架会在插件失效时回退到可被伪造的 X-Forwarded-For。
+          trustXForwardedFor: false,
         },
       },
     ],
@@ -350,6 +351,14 @@ export default defineNuxtConfig({
     storage: {
       shield: {
         driver: "memory",
+      },
+      // 缓存使用有上限的 LRU：防止攻击者用大量唯一关键词 / Host
+      // 把进程内存撑爆（Nitro 默认的未挂载 cache 没有容量上限）。
+      cache: {
+        driver: "lru-cache",
+        max: 1000,
+        maxSize: 64 * 1024 * 1024,
+        maxEntrySize: 8 * 1024 * 1024,
       },
     },
     experimental: {

@@ -56,9 +56,20 @@ vi.mock("#server/lib/pan-check", () => ({
   },
 }));
 
+vi.mock("#server/lib/read-body", () => ({
+  readJsonBodyLimited: async () => h.body,
+}));
+
+vi.mock("#server/lib/daily-quota", () => ({
+  consumeDailyQuota: async () => ({ allowed: true, count: 1, limit: 300 }),
+}));
+
+vi.mock("#server/lib/client-ip", () => ({
+  getClientIp: () => "203.0.113.7",
+}));
+
 // Nitro 自动导入：defineEventHandler 直接返回原函数，便于直接调用
 vi.stubGlobal("defineEventHandler", (fn: any) => fn);
-vi.stubGlobal("readBody", async () => h.body);
 vi.stubGlobal("createError", (o: any) => ({ ...o }));
 
 const { default: handler } = await import("./check");

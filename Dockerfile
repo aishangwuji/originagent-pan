@@ -132,6 +132,11 @@ COPY --from=build /app/prisma         ./prisma
 COPY --from=build /app/prisma.config.ts ./
 COPY --from=build /app/package.json   ./
 
+# 以非 root 运行：迁移与临时缓存需要可写，因此整体交给 node 用户
+RUN chown -R node:node /app
+ENV HOME=/home/node
+USER node
+
 # --- 运行环境 ---
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

@@ -1,11 +1,18 @@
-import { type H3Event, getRequestIP } from "h3";
 import { getRedis } from "#server/lib/redis";
+import { getClientIp } from "#server/lib/client-ip";
+
+export { getClientIp };
 
 /** 单个 IP 每天转存次数超过该值 直接返回原始 URL */
 export const GETURL_DAILY_LIMIT = 10;
 
 /** Redis key 前缀 */
 const RECORD_KEY_PREFIX = "geturl:count:";
+
+/** Redis 不可用时的进程内兜底，避免每日配额直接失效 */
+const MEMORY_MAX_ENTRIES = 20_000;
+const memory = new Map<string, { count: number; expireAt: number }>();
+let lastSweep = 0;
 
 /**
  * 高性能 Lua 脚本：原子递增并在首次创建时设置 TTL (1次 RTT)
@@ -21,14 +28,7 @@ const INCR_EXPIRE_LUA = `
 `;
 
 /**
- * 获取客户端真实 IP
- */
-export function getClientIp(event: H3Event): string {
-  return getRequestIP(event, { xForwardedFor: true }) || "";
-}
-
-/**
- * 格式化当前日期为 YYYY-MM-DD (基于系统/TZ时区)
+ * 格式化当前日期 YYYY-MM-DD (基于系统/TZ时区)
  */
 function getTodayString(now: Date): string {
   const y = now.getFullYear();
@@ -58,8 +58,43 @@ function recordKey(netdiskType: string, ip: string, todayStr: string): string {
   return `${RECORD_KEY_PREFIX}${todayStr}:${netdiskType}:${ip}`;
 }
 
+function sweepMemory(now: number): void {
+  if (now - lastSweep < 60_000) return;
+  lastSweep = now;
+  for (const [key, entry] of memory) {
+    if (entry.expireAt <= now) memory.delete(key);
+  }
+  if (memory.size > MEMORY_MAX_ENTRIES) {
+    const sorted = [...memory.entries()].sort(
+      (a, b) => a[1].expireAt - b[1].expireAt,
+    );
+    for (const [key] of sorted.slice(0, memory.size - MEMORY_MAX_ENTRIES)) {
+      memory.delete(key);
+    }
+  }
+}
+
+function memoryGet(key: string, now: number): number {
+  sweepMemory(now);
+  const entry = memory.get(key);
+  if (!entry || entry.expireAt <= now) return 0;
+  return entry.count;
+}
+
+function memoryIncrement(key: string, now: number): number {
+  sweepMemory(now);
+  const current = memory.get(key);
+  const count = (current && current.expireAt > now ? current.count : 0) + 1;
+  memory.set(key, {
+    count,
+    expireAt: now + getSecondsUntilTomorrow(new Date(now)) * 1000,
+  });
+  return count;
+}
+
 /**
  * 查询某 IP 今日某网盘类型的 geturl 次数。
+ * Redis 不可用时使用进程内计数，绝不返回 0 放行。
  */
 export async function getTodayGeturlCount(
   ip: string,
@@ -68,29 +103,26 @@ export async function getTodayGeturlCount(
   if (!ip || !netdiskType) return 0;
 
   const now = new Date();
-  // 每天 23:30 之后不再限流，直接放行（分钟级快速判断，无需复杂计算）
-  if (now.getHours() === 23 && now.getMinutes() > 30) {
-    return 0;
-  }
+  const key = recordKey(netdiskType, ip, getTodayString(now));
 
   try {
     const client = await getRedis();
-    if (!client) return 0;
+    if (!client) return memoryGet(key, now.getTime());
 
-    const key = recordKey(netdiskType, ip, getTodayString(now));
     const value = await client.get(key);
     if (!value) return 0;
 
     const count = parseInt(value, 10);
     return Number.isNaN(count) ? 0 : count;
   } catch (err) {
-    console.error("查询今日 geturl 次数失败", err);
-    return 0;
+    console.error("查询今日 geturl 次数失败，使用进程内计数", err);
+    return memoryGet(key, now.getTime());
   }
 }
 
 /**
- * 记录某 IP 今日某网盘类型 geturl 次数 +1（使用 Lua 脚本保证极致性能与原子性）
+ * 记录某 IP 今日某网盘类型 geturl 次数 +1。
+ * Redis 不可用时退回进程内计数。
  */
 export async function incrementTodayGeturlCount(
   ip: string,
@@ -99,29 +131,24 @@ export async function incrementTodayGeturlCount(
   if (!ip || !netdiskType) return null;
 
   const now = new Date();
-  if (now.getHours() === 23 && now.getMinutes() > 30) {
-    return null;
-  }
+  const key = recordKey(netdiskType, ip, getTodayString(now));
 
   try {
     const client = await getRedis();
-    if (!client) return null;
+    if (!client) return memoryIncrement(key, now.getTime());
 
-    const todayStr = getTodayString(now);
-    const key = recordKey(netdiskType, ip, todayStr);
-    const ttlSeconds = getSecondsUntilTomorrow(now);
-
-    // ⚡ 核心性能优化：通过 eval/evalsha 在 Redis 端一次性完成 INCR + EXPIRE
-    const count = (await client.eval(
-      INCR_EXPIRE_LUA,
-      1,
-      key,
-      ttlSeconds.toString(),
-    )) as number;
-
+    const count = Number(
+      await client.eval(
+        INCR_EXPIRE_LUA,
+        1,
+        key,
+        String(getSecondsUntilTomorrow(now)),
+      ),
+    );
+    if (!Number.isFinite(count)) return memoryIncrement(key, now.getTime());
     return count;
   } catch (err) {
-    console.error("记录 geturl 次数失败", err);
-    return null;
+    console.error("记录 geturl 次数失败，使用进程内计数", err);
+    return memoryIncrement(key, now.getTime());
   }
 }

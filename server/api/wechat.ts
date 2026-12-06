@@ -9,6 +9,10 @@ import { getWechatConfig } from "#server/lib/wechatConfig";
 import { prisma } from "#server/lib/prisma";
 import { buildTsQuery, cutForSearch } from "#server/utils/jieba";
 import { automaton_websearch_filter_keywords } from "#server/lib/simpleAC";
+import {
+  readRawBodyLimited,
+  DEFAULT_TEXT_BODY_LIMIT,
+} from "#server/lib/read-body";
 
 const MAX_KEYWORD_LENGTH = 30;
 const MIN_KEYWORD_LENGTH = 2;
@@ -418,7 +422,11 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 403, message: "签名校验失败" });
     }
 
-    const rawBody = await readRawBody(event, "utf8");
+    const rawBody = await readRawBodyLimited(
+      event,
+      DEFAULT_TEXT_BODY_LIMIT,
+      "utf8",
+    );
 
     let msg: Record<string, string>;
     let isEncrypted = false;

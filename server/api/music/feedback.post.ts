@@ -1,4 +1,5 @@
 import { prisma } from "#server/lib/prisma";
+import { readJsonBodyLimited } from "#server/lib/read-body";
 
 const FEEDBACK_TYPES = [
   "BROKEN_LINK",
@@ -8,8 +9,22 @@ const FEEDBACK_TYPES = [
   "WRONG_INFO",
 ] as const;
 
+type FeedbackType = (typeof FEEDBACK_TYPES)[number];
+
+function isFeedbackType(value: unknown): value is FeedbackType {
+  return (
+    typeof value === "string" &&
+    (FEEDBACK_TYPES as readonly string[]).includes(value)
+  );
+}
+
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = await readJsonBodyLimited<{
+    musicId?: string;
+    type?: string;
+    description?: string;
+    email?: string;
+  }>(event);
   const { musicId, type, description, email } = body;
 
   if (!musicId) {
@@ -19,7 +34,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "音乐ID格式错误" });
   }
 
-  if (!type || !FEEDBACK_TYPES.includes(type)) {
+  if (!isFeedbackType(type)) {
     throw createError({
       statusCode: 400,
       message: "无效的反馈类型",

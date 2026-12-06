@@ -184,7 +184,7 @@ pnpm prisma:migrate   # 应用迁移（prisma migrate deploy）
 ```bash
 npx prisma migrate dev --name <name>   # 创建并应用新迁移（禁止 db push）
 npx prisma studio                      # 数据库可视化管理
-node scripts/seed-admin.mjs [user] [pass]   # 创建管理员，默认 admin / admin
+node scripts/seed-admin.mjs <user> <pass>     # 创建管理员（密码至少 12 位，无默认账号）
 ```
 
 ## 目录结构
@@ -285,7 +285,10 @@ cp .env.example .env
 | 变量 | 必填 | 说明 |
 |------|------|------|
 | `DATABASE_URL` | ✅ | PostgreSQL 连接串，例：`postgresql://user:pass@localhost:5432/music?schema=public` |
-| `ADMIN_SECRET` | ✅ | 后台 JWT 签名密钥，**生产环境必须修改**，无硬编码兜底 |
+| `ADMIN_SECRET` | ✅ | 后台 JWT 签名密钥，至少 32 位随机值（如 `openssl rand -hex 32`）；示例值会被生产环境拒绝启动 |
+| `TRUSTED_PROXY_IPS` | 建议 | 可信反向代理地址，默认 `127.0.0.1,::1`；只有这些地址的 `X-Forwarded-For` 会被采信 |
+| `TRUST_CF_CONNECTING_IP` | 可选 | 反向代理已覆盖 `CF-Connecting-IP` 时设为 `1`；默认只用 `X-Forwarded-For` |
+| `PANCHECK_INSECURE_TLS` | 可选 | 自建链路检测服务使用自签名证书时设为 `1`，默认严格校验证书 |
 | `SITE_HOST` | 建议 | 站点域名（如 `https://example.com`），用于邮件链接、微信回调、AI 搜索结果链接 |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` / `SMTP_FROM_NAME` | 可选 | 反馈处理完成后的邮件通知，不配置则不发信 |
 | `MEOW_API` | 可选 | 网盘账号失效时的推送通知接口（定时任务 `source:check_account`） |
