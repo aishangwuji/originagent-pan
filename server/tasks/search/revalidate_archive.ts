@@ -1,7 +1,10 @@
 import { acquireLock } from "#server/lib/lock";
-import { revalidateArchivedLinks } from "#server/lib/searchArchive";
+import {
+  REVALIDATE_LOCK_KEY,
+  revalidateArchivedLinks,
+} from "#server/lib/searchArchive";
 
-const LOCK_KEY = "lock:cron:revalidate-search-archive";
+const LOCK_KEY = REVALIDATE_LOCK_KEY;
 /** 任务每 15 分钟触发，TTL 小于周期；持有期间自动续期，崩溃后最多 9 分钟释放 */
 const LOCK_TTL = 540;
 

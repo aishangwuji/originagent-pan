@@ -218,3 +218,12 @@ export function createSearchRebuildTask(target: RebuildTarget) {
     },
   };
 }
+
+/**
+ * 进程级单例：后台管理与 Agent 接口共用同一把锁，
+ * 避免两个入口各持一个控制器导致同名索引被并发重建。
+ */
+export const rebuildTasks = {
+  music: createSearchRebuildTask("music"),
+  source: createSearchRebuildTask("source"),
+} as const;

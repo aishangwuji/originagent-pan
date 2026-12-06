@@ -39,6 +39,15 @@ export default defineNuxtConfig({
             ban: 60,
           },
           {
+            // Agent 运维接口自带令牌级限流（默认 120 次/分钟），
+            // 这里放宽边缘 IP 限流，避免 30 次/分钟的全局额度先把它挡掉
+            path: "/api/ops/**",
+            pattern: true,
+            max: 200,
+            duration: 60,
+            ban: 60,
+          },
+          {
             path: "/api/music/search",
             max: 30,
             duration: 60,
@@ -351,6 +360,7 @@ export default defineNuxtConfig({
       "*/5 * * * *": ["source:check_account", "source:check_violated"],
       "*/15 * * * *": ["search:revalidate_archive"],
       "0 * * * *": ["shield:cleanIpData", "shield:cleanBans"],
+      "30 4 * * *": ["ops:clean_agent_audit"],
     },
   },
   postcss: {

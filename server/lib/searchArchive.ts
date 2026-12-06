@@ -39,7 +39,9 @@ const REVALIDATE_STALE_MS: Record<LinkMode, number> = {
 /** 连续多少次明确失效后才判定为死链，避免检测服务抖动误杀 */
 const MAX_CHECK_FAILURES = 3;
 /** 单轮复检最多检查多少条，控制第三方检测服务压力 */
-const REVALIDATE_BATCH_SIZE = 80;
+export const REVALIDATE_BATCH_SIZE = 80;
+/** 定时任务与 Agent 手动触发共用同一把分布式锁，避免并发重复累计失效次数 */
+export const REVALIDATE_LOCK_KEY = "lock:cron:revalidate-search-archive";
 /**
  * 同一分享在别处刚验证过时，可在这段时间内直接复用结果，避免重复检测。
  * 超过窗口必须重新检测，不能把历史结论当永久有效。
@@ -377,6 +379,36 @@ export interface RevalidateSummary {
 }
 
 /**
+ * 本轮需要复检的归档条件（复检任务与运维预检共用，避免两处条件漂移）。
+ */
+const buildRevalidateWhere = (now: Date) => {
+  const resolveCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.resolve);
+  const directCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.direct);
+
+  return {
+    status: 1,
+    invalidNum: { lt: MAX_CHECK_FAILURES },
+    OR: [
+      {
+        sourceKind: { in: ["resolve", "unknown"] },
+        OR: [
+          { lastAttemptAt: null },
+          { lastAttemptAt: { lt: resolveCutoff } },
+        ],
+      },
+      {
+        sourceKind: "direct",
+        OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: directCutoff } }],
+      },
+    ],
+  };
+};
+
+/** 当前待复检的归档数量（dryRun 预检用）。 */
+export const countPendingRevalidations = async (): Promise<number> =>
+  prisma.searchArchive.count({ where: buildRevalidateWhere(new Date()) });
+
+/**
  * 滚动复检最久未核验的归档链接。
  *
  * 只更新内部状态，不对外暴露；连续失效达到阈值后把记录降级为不可回放。
@@ -390,27 +422,9 @@ export const revalidateArchivedLinks = async (
     Math.min(options.limit ?? REVALIDATE_BATCH_SIZE, REVALIDATE_BATCH_SIZE),
   );
   const now = new Date();
-  const resolveCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.resolve);
-  const directCutoff = new Date(now.getTime() - REVALIDATE_STALE_MS.direct);
 
   const rows = await prisma.searchArchive.findMany({
-    where: {
-      status: 1,
-      invalidNum: { lt: MAX_CHECK_FAILURES },
-      OR: [
-        {
-          sourceKind: { in: ["resolve", "unknown"] },
-          OR: [
-            { lastAttemptAt: null },
-            { lastAttemptAt: { lt: resolveCutoff } },
-          ],
-        },
-        {
-          sourceKind: "direct",
-          OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: directCutoff } }],
-        },
-      ],
-    },
+    where: buildRevalidateWhere(now),
     orderBy: [{ lastAttemptAt: { sort: "asc", nulls: "first" } }],
     take: limit,
     select: { id: true, url: true },
