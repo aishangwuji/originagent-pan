@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { getApiErrorMessage } from "~/utils/apiError";
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, onMounted, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { get, post, put, del } from "~/utils/request";
 import type { TableColumn } from "@nuxt/ui";
 import AdminPagination from "~/components/admin/AdminPagination.vue";
+import LineMetricsPanel from "~/components/admin/LineMetricsPanel.vue";
 
 const toast = useToast();
 
@@ -71,79 +72,6 @@ const currentPage = ref(1);
 const totalPages = ref(1);
 const total = ref(0);
 const keyword = ref("");
-
-interface MetricBucket {
-  start: number;
-  total: number;
-  success: number;
-}
-
-interface LineMetric {
-  id: string;
-  name: string;
-  type: string;
-  status: number;
-  total: number;
-  success: number;
-  failed: number;
-  successRate: number | null;
-  avgDurationMs: number | null;
-  avgResultCount: number | null;
-  buckets: MetricBucket[];
-  lastError: { message: string; at: string } | null;
-}
-
-const metrics = ref<LineMetric[]>([]);
-const metricsLoading = ref(false);
-const metricRange = ref("24");
-
-const loadMetrics = async () => {
-  metricsLoading.value = true;
-  try {
-    const data = await get(
-      `/api/admin/apiList/metrics?hours=${metricRange.value}`,
-    );
-    metrics.value = Array.isArray(data?.data) ? data.data : [];
-  } catch {
-    metrics.value = [];
-  } finally {
-    metricsLoading.value = false;
-  }
-};
-
-const rateClass = (line: LineMetric) => {
-  if (line.successRate === null) return "text-muted";
-  if (line.successRate >= 95) return "text-success";
-  if (line.successRate >= 80) return "text-warning";
-  return "text-error";
-};
-
-const bucketPeak = (line: LineMetric) =>
-  Math.max(1, ...line.buckets.map((bucket) => bucket.total));
-
-const barHeight = (line: LineMetric, bucket: MetricBucket) =>
-  bucket.total
-    ? Math.max(2, Math.round((bucket.total / bucketPeak(line)) * 24))
-    : 1;
-
-const bucketColor = (bucket: MetricBucket) => {
-  if (!bucket.total) return "var(--ui-text-muted)";
-  const rate = bucket.success / bucket.total;
-  if (rate >= 0.95) return "var(--ui-success)";
-  if (rate >= 0.8) return "var(--ui-warning)";
-  return "var(--ui-error)";
-};
-
-const bucketTitle = (bucket: MetricBucket) => {
-  const time = new Date(bucket.start).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-  });
-  if (!bucket.total) return `${time} 无调用`;
-  const rate = Math.round((bucket.success / bucket.total) * 100);
-  return `${time} ${bucket.total} 次，成功率 ${rate}%`;
-};
 
 const showModal = ref(false);
 const isEdit = ref(false);
@@ -244,11 +172,7 @@ const loadApis = async () => {
 onMounted(async () => {
   currentPage.value = Math.max(1, parseInt(route.query.page as string) || 1);
   keyword.value = (route.query.q as string) || "";
-  await Promise.all([loadProviders(), loadApis(), loadMetrics()]);
-});
-
-watch(metricRange, () => {
-  void loadMetrics();
+  await Promise.all([loadProviders(), loadApis()]);
 });
 
 const resetForm = () => {
@@ -457,106 +381,7 @@ const statusLabel = (status: number) => (status === 1 ? "启用" : "禁用");
     </div>
   </UCard>
 
-  <UCard class="mb-4" :ui="{ body: 'p-4 sm:p-5' }">
-    <div class="flex items-center justify-between gap-3 mb-2">
-      <div class="flex items-baseline gap-2 min-w-0">
-        <h3 class="font-medium">线路可用性</h3>
-        <span class="text-xs text-muted truncate"
-          >成功率 · 延迟 · 结果数</span
-        >
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <USelect
-          v-model="metricRange"
-          :items="[
-            { label: '近 24 小时', value: '24' },
-            { label: '近 7 天', value: '168' },
-          ]"
-          size="sm"
-          class="w-32"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          square
-          icon="i-lucide-refresh-cw"
-          aria-label="刷新线路统计"
-          :loading="metricsLoading"
-          @click="loadMetrics"
-        />
-      </div>
-    </div>
-
-    <div
-      v-if="metricsLoading && !metrics.length"
-      class="py-8 flex justify-center text-muted"
-    >
-      <UIcon name="i-lucide-loader-2" class="size-5 animate-spin" />
-    </div>
-    <div
-      v-else-if="!metrics.length"
-      class="py-8 text-center text-sm text-muted"
-    >
-      暂无线路数据
-    </div>
-    <div v-else class="flex flex-col">
-      <div
-        v-for="line in metrics"
-        :key="line.id"
-        class="py-2.5 border-b border-default last:border-0 first:pt-0"
-      >
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-sm truncate">{{ line.name }}</span>
-            <UBadge
-              v-if="line.status !== 1"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-              >停用</UBadge
-            >
-          </div>
-          <span
-            class="text-sm tabular-nums shrink-0"
-            :class="rateClass(line)"
-            :title="line.lastError?.message || ''"
-          >
-            {{ line.successRate === null ? "—" : line.successRate.toFixed(1) + "%" }}
-          </span>
-        </div>
-        <div class="flex items-center gap-3 mt-1.5">
-          <svg
-            class="flex-1 min-w-0 h-6"
-            :viewBox="`0 0 ${line.buckets.length * 6} 24`"
-            preserveAspectRatio="none"
-            role="img"
-            :aria-label="`${line.name} 成功率走势`"
-          >
-            <rect
-              v-for="(bucket, index) in line.buckets"
-              :key="index"
-              :x="index * 6"
-              :y="24 - barHeight(line, bucket)"
-              width="4"
-              :height="barHeight(line, bucket)"
-              rx="1"
-              :style="{
-                fill: bucketColor(bucket),
-                fillOpacity: bucket.total ? 1 : 0.25,
-              }"
-            >
-              <title>{{ bucketTitle(bucket) }}</title>
-            </rect>
-          </svg>
-          <span class="text-xs text-muted tabular-nums whitespace-nowrap">
-            {{ line.total }} 次 · 均 {{ line.avgDurationMs ?? "—" }} ms · 均
-            {{ line.avgResultCount ?? "—" }} 条
-          </span>
-        </div>
-      </div>
-    </div>
-  </UCard>
+  <LineMetricsPanel :providers="providers" />
 
   <UCard
     :ui="{
