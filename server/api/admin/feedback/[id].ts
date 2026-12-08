@@ -1,5 +1,7 @@
 import { prisma } from "#server/lib/prisma";
 import { sendFeedbackResolvedEmail } from "#server/lib/email";
+import { getFeedbackTypeLabel } from "#server/lib/feedback-labels";
+import { sendAdminNotice } from "#server/lib/notice";
 
 export default defineEventHandler(async (event) => {
   const method = event.method;
@@ -42,6 +44,26 @@ export default defineEventHandler(async (event) => {
         // 邮件发送失败不影响反馈标记完成
         console.error("发送反馈通知邮件失败:", error);
       }
+    }
+
+    // 管理员侧回执：Telegram 只能到达管理员，不替代给用户的邮件
+    if (result.count > 0) {
+      const summary = [
+        `类型：${getFeedbackTypeLabel(feedback.type)}`,
+        `歌曲：${feedback.musicTitle} - ${feedback.musicArtist}`,
+        `处理人：${event.context.user?.username || "管理员"}`,
+        `反馈 ID：${feedback.id}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      event.waitUntil(
+        sendAdminNotice(`反馈已处理：${feedback.musicTitle}`, summary).catch(
+          (error) => {
+            console.error("[反馈] 处理完成提醒发送失败", error);
+          },
+        ),
+      );
     }
 
     return feedback;

@@ -1,6 +1,7 @@
 import { type Transporter, createTransport } from "nodemailer";
 import "dotenv/config";
 import { getConfigValue } from "#server/lib/configCache";
+import { getFeedbackTypeLabel } from "#server/lib/feedback-labels";
 
 interface EmailConfig {
   host: string;
@@ -106,18 +107,11 @@ export const sendFeedbackResolvedEmail = async (
   musicArtist: string,
   feedbackType: string,
 ): Promise<boolean> => {
-  const typeLabels: Record<string, string> = {
-    BROKEN_LINK: "网盘链接失效",
-    WRONG_CONTENT: "网盘内容错误",
-    WRONG_CODE: "提取码错误",
-    WRONG_QUALITY: "音质问题",
-    WRONG_INFO: "信息错误",
-  };
   const siteShortTitle =
     process.env.SMTP_FROM_NAME ||
     (await getConfigValue("site_seo_short_title")) ||
     "北搜";
-  const typeLabel = typeLabels[feedbackType] || feedbackType;
+  const typeLabel = getFeedbackTypeLabel(feedbackType);
   const siteHost = process.env.SITE_HOST || "";
   const musicUrl = siteHost
     ? `${siteHost.replace(/\/$/, "")}/music/${musicId}`

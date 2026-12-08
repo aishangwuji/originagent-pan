@@ -5,8 +5,9 @@ import { BaiduClient } from "@netdisk-sdk/baidu-sdk";
 import { GuangyaClient } from "@netdisk-sdk/guangya-sdk";
 import { C139Client } from "@netdisk-sdk/c139-sdk";
 import "dotenv/config";
-import axios from "axios";
 import { acquireLock } from "#server/lib/lock";
+import { sendAdminNotice } from "#server/lib/notice";
+import { isTelegramConfigured } from "#server/lib/telegram";
 
 const TYPE_LABELS: Record<string, string> = {
   quark: "夸克网盘",
@@ -32,11 +33,11 @@ export default defineTask({
       message: string;
     };
   }> {
-    if (!process.env.MEOW_API) {
+    if (!isTelegramConfigured() && !process.env.MEOW_API) {
       return {
         result: {
           success: false,
-          message: "MEOW_API 环境变量未配置",
+          message: "Telegram 与 MEOW_API 均未配置，无法发送失效通知",
         },
       };
     }
@@ -60,16 +61,27 @@ export default defineTask({
     }
 
     try {
-      const sendNotice = async (title: string, content: string) => {
-        try {
-          const api = process.env.MEOW_API!;
-          const targetUrl = api
-            .replace("{title}", encodeURIComponent(title))
-            .replace("{content}", encodeURIComponent(content));
+      // SDK 报错可能带 Cookie、签名链接等内部信息，外发前先去掉链接与凭证片段
+      const sanitizeReason = (value: unknown): string => {
+        const text = value instanceof Error ? value.message : String(value ?? "");
+        return text
+          .replace(/https?:\/\/[^\s"'<>]+/gi, "<url>")
+          .replace(
+            /(cookie|token|authorization|password|passwd|secret|key)(\s*[:=]\s*)[^\s,;]+/gi,
+            "$1$2<redacted>",
+          )
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 300);
+      };
 
-          await axios.get(targetUrl, { timeout: 10000 });
-        } catch (err) {
-          console.error("发送失效通知失败:", err);
+      const sendNotice = async (title: string, content: string) => {
+        const notice = await sendAdminNotice(title, content);
+        if (notice.channel === "none") {
+          console.error(
+            "发送失效通知失败（Telegram 与 MEOW 均不可用）:",
+            notice.errors.join("; "),
+          );
         }
       };
 
@@ -109,7 +121,7 @@ export default defineTask({
           const label = TYPE_LABELS[account.type] || account.type;
           await sendNotice(
             `${label}账号失效 (ID: ${account.id})`,
-            error.message,
+            sanitizeReason(error?.message ?? error),
           );
         }
       });

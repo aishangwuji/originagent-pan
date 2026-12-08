@@ -291,7 +291,9 @@ cp .env.example .env
 | `PANCHECK_INSECURE_TLS` | 可选 | 自建链路检测服务使用自签名证书时设为 `1`，默认严格校验证书 |
 | `SITE_HOST` | 建议 | 站点域名（如 `https://example.com`），用于邮件链接、微信回调、AI 搜索结果链接 |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` / `SMTP_FROM_NAME` | 可选 | 反馈处理完成后的邮件通知，不配置则不发信 |
-| `MEOW_API` | 可选 | 网盘账号失效时的推送通知接口（定时任务 `source:check_account`） |
+| `MEOW_API` | 可选 | 备用推送通知接口；Telegram 发送失败时兜底 |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | 可选 | 管理员提醒（账号失效、新反馈、线路异常、反馈处理完成）；配置后优先于 `MEOW_API` |
+| `TELEGRAM_API_BASE` | 可选 | Telegram Bot API 反代地址（境内节点无法直连 `api.telegram.org` 时使用） |
 | `QQ_MUSIC_COOKIE` | 可选 | QQ 音乐抓取器使用的 Cookie |
 | `AI_SEARCH_TIMEOUT_MS` | 可选 | AI 请求超时毫秒数，缺省 600000 |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Docker | `docker-compose.yml` 中 db 服务读取 |
@@ -401,6 +403,7 @@ Nitro `experimental.tasks` + `scheduledTasks`：
 | 表达式 | 任务 | 说明 |
 |--------|------|------|
 | `*/10 * * * *` | `source:clean_temp` | 清理网盘临时转存目录记录 |
+| `*/10 * * * *` | `search:line_alert` | 巡检搜索线路成功率与连续失败，异常时推送提醒 |
 | `*/5 * * * *` | `source:check_account` | 巡检网盘账号状态，失效时推送通知 |
 
 ## 测试

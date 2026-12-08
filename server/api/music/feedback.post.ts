@@ -1,5 +1,7 @@
 import { prisma } from "#server/lib/prisma";
 import { readJsonBodyLimited } from "#server/lib/read-body";
+import { getFeedbackTypeLabel } from "#server/lib/feedback-labels";
+import { sendAdminNotice } from "#server/lib/notice";
 
 const FEEDBACK_TYPES = [
   "BROKEN_LINK",
@@ -84,6 +86,25 @@ export default defineEventHandler(async (event) => {
       email: email || "",
     },
   });
+
+  // 管理员提醒不阻塞用户提交；发送失败只记日志。
+  // 不把用户邮箱写进外部推送内容，联系方式留在后台查看，减少 PII 外流。
+  const summary = [
+    `类型：${getFeedbackTypeLabel(type)}`,
+    `歌曲：${music.title} - ${music.artist}`,
+    description ? `说明：${description}` : "",
+    `反馈 ID：${feedback.id}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  event.waitUntil(
+    sendAdminNotice(`新用户反馈：${getFeedbackTypeLabel(type)}`, summary).catch(
+      (error) => {
+        console.error("[反馈] 管理员提醒发送失败", error);
+      },
+    ),
+  );
 
   return { success: true, id: feedback.id };
 });
