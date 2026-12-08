@@ -136,7 +136,7 @@ async function readCacheStats() {
     const storage = useStorage("cache");
     const keys = await storage.getKeys();
 
-    // 按 handler 名分组：key 形如 nitro:handlers:api-music-search:<getKey>
+    // 按 handler 名分组：key 形如 nitro:handlers:api-source-search:<getKey>
     const byHandler: Record<string, number> = {};
     for (const key of keys) {
       const parts = String(key).split(":");

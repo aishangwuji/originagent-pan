@@ -21,45 +21,6 @@ model Admin {
   updatedAt DateTime? @updatedAt @db.Timestamptz(3)
 }
 
-model Feedback {
-  id          String         @id @default(cuid(2))
-  musicId     String
-  musicTitle  String
-  musicArtist String
-  type        FeedbackType
-  description String         @default("")
-  email       String         @default("")
-  status      FeedbackStatus @default(PENDING)
-  resolvedAt  DateTime?
-  resolvedBy  String?
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime?      @updatedAt @db.Timestamptz(3)
-
-  @@index([createdAt])
-  @@index([musicId])
-  @@index([status])
-}
-
-model Music {
-  id           String                   @id @default(cuid(2)) @db.VarChar(32)
-  title        String                   @db.VarChar(255)
-  artist       String                   @db.VarChar(255)
-  album        String                   @db.VarChar(255)
-  cover        String                   @db.VarChar(2048)
-  lyrics       String?                  @db.Text
-  playUrl      String                   @db.VarChar(2048)
-  downloads    Json                     @default("[]")
-  viewCount    Int                      @default(0)
-  status       Int                      @default(1) @db.SmallInt // 1=启用 0=停用
-  createdAt    DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime?                @updatedAt @db.Timestamptz(3)
-  searchVector Unsupported("tsvector")?
-
-  @@index([viewCount])
-  @@index([status])
-  @@index([searchVector], type: Gin)
-}
-
 model Category {
   id        Int       @id @default(autoincrement())
   name      String    @db.VarChar(255)
@@ -345,17 +306,4 @@ model AgentAuditLog {
   @@index([tokenId, createdAt])
   @@index([createdAt])
   @@index([statusCode, createdAt])
-}
-
-enum FeedbackStatus {
-  PENDING
-  DONE
-}
-
-enum FeedbackType {
-  BROKEN_LINK
-  WRONG_CONTENT
-  WRONG_CODE
-  WRONG_QUALITY
-  WRONG_INFO
 }

@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
-import { useMusicStore, storeToRefs } from "~/stores/music";
-import {
-  Search,
-  X,
-  Music,
-  FolderOpen,
-  Sparkles,
-  Compass,
-} from "@lucide/vue";
+import { useSearchStore, storeToRefs } from "~/stores/search";
+import { Search, X, FolderOpen, Sparkles, Compass } from "@lucide/vue";
 import SearchSuggestions from "./SearchSuggestions.vue";
 import { useMounted } from "@vueuse/core";
 
@@ -22,8 +15,8 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
-const musicStore = useMusicStore();
-const { searchType } = storeToRefs(musicStore);
+const searchStore = useSearchStore();
+const { searchType } = storeToRefs(searchStore);
 
 const isMounted = useMounted();
 
@@ -78,15 +71,13 @@ const handleSearch = (keywords?: string) => {
     q = q.slice(0, MAX_KEYWORD_LENGTH);
   }
 
-  musicStore.addSearchHistory(q);
+  searchStore.addSearchHistory(q);
   emit("search", q);
 
-  if (searchType.value === "music") {
-    router.push(`/search?type=music&q=${encodeURIComponent(q)}&exact=true`);
-  } else if (searchType.value === "resource") {
-    router.push(`/search?type=resource&q=${encodeURIComponent(q)}&exact=true`);
-  } else if (searchType.value === "ai") {
+  if (searchType.value === "ai") {
     router.push(`/search?type=ai&q=${encodeURIComponent(q)}`);
+  } else {
+    router.push(`/search?type=resource&q=${encodeURIComponent(q)}&exact=true`);
   }
 
   isInputFocused.value = false;
@@ -112,20 +103,17 @@ const handleSuggestionSelect = (word: string) => {
 const placeholderText = computed(() => {
   // SSR 与移动端首帧也给出可读占位，避免出现空输入框
   if (!isMounted.value) return "搜你想要的网盘资源";
-  if (searchType.value === "music") return "搜你想要的音乐";
-  if (searchType.value === "resource") return "搜你想要的网盘资源";
   if (searchType.value === "ai") return "和 AI 聊聊你想找什么...";
   return "搜你想要的网盘资源";
 });
 
 const searchTypes: {
-  type: "resource" | "music" | "ai";
+  type: "resource" | "ai";
   tab: string;
   icon: typeof FolderOpen;
   title: string;
 }[] = [
   { type: "resource", tab: "搜资源", icon: FolderOpen, title: "搜索网盘资源" },
-  { type: "music", tab: "搜音乐", icon: Music, title: "搜索音乐" },
   { type: "ai", tab: "AI 搜索", icon: Sparkles, title: "AI 搜索" },
 ];
 

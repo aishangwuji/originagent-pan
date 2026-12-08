@@ -1,6 +1,6 @@
 import { prisma } from "#server/lib/prisma";
 
-type HotWordType = "music" | "resource";
+type HotWordType = "resource";
 
 interface HotWord {
   word: string;

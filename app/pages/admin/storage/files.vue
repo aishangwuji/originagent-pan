@@ -351,7 +351,7 @@ onMounted(async () => {
         id="file-path"
         v-model="uploadPath"
         type="text"
-        placeholder="例如：music/2026/"
+        placeholder="例如：resources/2026/"
         class="w-full"
       />
     </div>

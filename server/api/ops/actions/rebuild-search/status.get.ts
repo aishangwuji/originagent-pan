@@ -9,9 +9,8 @@ export default defineOpsHandler(
   { scope: "ops:trigger", action: "actions.rebuild-status" },
   async (event) => {
     const query = getQuery(event);
-    const resourceText = queryString(query, "resource", 10) || "music";
+    const resourceText = queryString(query, "resource", 10) || "source";
     const resource = requiredEnum(resourceText, "resource", [
-      "music",
       "source",
     ] as const);
 

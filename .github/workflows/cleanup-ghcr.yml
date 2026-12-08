@@ -18,7 +18,7 @@ jobs:
       - name: Delete old versions
         uses: actions/delete-package-versions@v5
         with:
-          package-name: originagent-pan
+          package-name: polaris-search
           package-type: container
           # 线上当前版本 + 上一个回档版本 + 正在构建待发布的版本，留 3 个足够
           min-versions-to-keep: 3

@@ -12,7 +12,7 @@ const loading = ref(true);
 interface HotWord {
   word: string;
   weight: number;
-  type: "music" | "resource";
+  type: "resource";
 }
 
 const hotwords = ref<HotWord[]>([]);
@@ -48,7 +48,7 @@ const saveHotwordsConfig = async () => {
 };
 
 const addHotword = () => {
-  hotwords.value.push({ word: "", weight: 1, type: "music" });
+  hotwords.value.push({ word: "", weight: 1, type: "resource" });
 };
 
 const removeHotword = (index: number) => {
@@ -104,22 +104,6 @@ const removeHotword = (index: number) => {
               type="text"
               placeholder="输入搜索词"
               class="w-full"
-            />
-          </div>
-          <div class="w-20">
-            <label
-              class="block text-muted text-sm mb-2"
-              :for="`hot-${index}-type`"
-              >类型</label
-            >
-            <USelect
-              :id="`hot-${index}-type`"
-              v-model="hotword.type"
-              class="w-full"
-              :items="[
-                { label: '音乐', value: 'music' },
-                { label: '资源', value: 'resource' },
-              ]"
             />
           </div>
           <div class="w-24">

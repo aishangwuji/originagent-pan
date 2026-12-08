@@ -21,7 +21,7 @@
       </div>
       <p class="footer-motto">CAPTAIN'S ROOM · 管理后台</p>
       <ULink
-        to="https://github.com/liumingye/xiageba2"
+        to="https://github.com/aishangwuji/polaris-search"
         target="_blank"
         no-rel
         class="text-xs"

@@ -169,14 +169,12 @@ function buildTextReply(
  * ========================================================================= */
 
 interface WechatSearchItem {
-  type: "source" | "music";
+  type: "source";
   id: string;
   title: string;
   url?: string;
   description?: string;
   categoryName?: string;
-  artist?: string;
-  album?: string;
 }
 
 interface SearchSession {
@@ -248,7 +246,7 @@ async function searchResources(
   const items: WechatSearchItem[] = [];
 
   try {
-    const sourceLimit = Math.max(1, Math.ceil(limit / 2));
+    const sourceLimit = Math.max(1, limit);
     const sourceRows: any[] = await prisma.$queryRaw`
       WITH search_query AS (
         SELECT to_tsquery('simple', ${keywordWebQuery}) AS value
@@ -284,38 +282,7 @@ async function searchResources(
       });
     }
   } catch (e) {
-    // source search failed, continue to music
-  }
-
-  const remaining = limit - items.length;
-  if (remaining > 0) {
-    try {
-      const musicRows: any[] = await prisma.$queryRaw`
-        WITH pq AS (
-          SELECT to_tsquery('simple', ${keywordWebQuery}) AS q
-        )
-        SELECT m.id, m.title, m.artist, m.album
-        FROM "Music" m, pq
-        WHERE pq.q IS NOT NULL
-          AND m.status = 1
-          AND m."searchVector" @@ pq.q
-        ORDER BY ts_rank(m."searchVector", pq.q, 1) DESC,
-                 m."viewCount" DESC,
-                 m."createdAt" DESC
-        LIMIT ${remaining}
-      `;
-      for (const r of musicRows) {
-        items.push({
-          type: "music",
-          id: String(r.id),
-          title: r.title,
-          artist: r.artist,
-          album: r.album,
-        });
-      }
-    } catch (e) {
-      // music search failed
-    }
+    // 搜索失败时返回空列表
   }
 
   return items.slice(0, limit);
@@ -337,18 +304,11 @@ function formatSearchResultText(
   items.forEach((it, idx) => {
     const no = idx + 1;
     let sub = "";
-    if (it.type === "source") {
-      const desc = it.description
-        ? it.description.replace(/\s+/g, " ").slice(0, 40)
-        : "";
-      sub = it.categoryName ? `[${it.categoryName}]` : "[资源]";
-      if (desc) sub += ` ${desc}`;
-    } else {
-      const parts: string[] = [];
-      if (it.artist) parts.push(it.artist);
-      if (it.album) parts.push(`《${it.album}》`);
-      sub = parts.length ? parts.join(" - ") : "[音乐]";
-    }
+    const desc = it.description
+      ? it.description.replace(/\s+/g, " ").slice(0, 40)
+      : "";
+    sub = it.categoryName ? `[${it.categoryName}]` : "[资源]";
+    if (desc) sub += ` ${desc}`;
     lines.push(`${no}. ${it.title}`);
     if (sub) lines.push(`   ${sub}`);
   });
@@ -362,9 +322,6 @@ function formatSearchResultText(
 
 function handleGetResourceLink(item: WechatSearchItem): string {
   const host = (process.env.SITE_HOST || "").replace(/\/+$/, "");
-  if (item.type === "music") {
-    return `🎵 ${item.title}\n${item.artist ? `歌手：${item.artist}\n` : ""}详情：${host}/music/${item.id}`;
-  }
   return `📥 ${item.title}\n详情：${host}/source/${item.id}`;
 }
 

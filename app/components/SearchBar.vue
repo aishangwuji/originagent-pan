@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter, useRoute } from "vue-router";
-import { useMusicStore } from "~/stores/music";
+import { useSearchStore } from "~/stores/search";
 import { Search, X } from "@lucide/vue";
 
 const props = withDefaults(
@@ -20,7 +20,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const route = useRoute();
-const musicStore = useMusicStore();
+const searchStore = useSearchStore();
 
 const inputRef = useTemplateRef("inputRef");
 
@@ -56,8 +56,8 @@ const handleSearch = (keywords?: string) => {
   const q = keywords ? keywords.trim() : searchQuery.value.trim();
   if (!q) return;
   if (q.length > MAX_KEYWORD_LENGTH) return;
-  const type = (route.query.type as string) || musicStore.searchType || "music";
-  musicStore.addSearchHistory(q);
+  const type = route.query.type === "ai" ? "ai" : "resource";
+  searchStore.addSearchHistory(q);
   emit("search", q);
   if (route.path === "/search") {
     router.push({

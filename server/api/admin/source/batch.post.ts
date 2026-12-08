@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { action, status, cid } = body;
 
-  // 非空 / 上限 / 过滤非法 id / 去重，与音乐侧同一套校验
+  // 非空 / 上限 / 过滤非法 id / 去重，与批量操作共用一套校验
   const idList = parseBatchIds(body.ids, "资源");
 
   if (action === "status") {

@@ -10,7 +10,7 @@ export interface TokenCheck {
 export function extractBearerToken(header: string | null | undefined): string | null {
   if (!header) return null;
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  return match ? match[1].trim() : null;
+  return match?.[1]?.trim() ?? null;
 }
 
 /**

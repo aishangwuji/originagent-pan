@@ -41,7 +41,7 @@ const defaults: ThemeSettings = {
   fontSize: 16,
 };
 
-const STORAGE_KEY = "xiageba-nautical-theme";
+const STORAGE_KEY = "polaris-nautical-theme";
 
 const settings = reactive<ThemeSettings>({ ...defaults });
 

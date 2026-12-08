@@ -146,7 +146,7 @@ const ensureSession = async (
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "xiageba-ai-search", version: "1.0" },
+          clientInfo: { name: "polaris-ai-search", version: "1.0" },
         },
       },
       undefined,

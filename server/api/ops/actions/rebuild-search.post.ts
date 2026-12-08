@@ -22,14 +22,13 @@ const WINDOW_SEC = 600;
 const PREVIEW_LIMIT = 30;
 const PREVIEW_WINDOW_SEC = 60;
 
-const LABELS = { music: "音乐", source: "资源" } as const;
+const LABELS = { source: "资源" } as const;
 
 export default defineOpsHandler(
   { scope: "ops:trigger", action: "actions.rebuild-search" },
   async (event, agent) => {
     const body = await readJsonBody(event);
     const resource = requiredEnum(body.resource, "resource", [
-      "music",
       "source",
     ] as const);
     const all = optionalBoolean(body.all, "all");

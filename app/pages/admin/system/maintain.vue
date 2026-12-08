@@ -14,7 +14,7 @@ const isClearing = ref(false);
 const clearMsg = ref("");
 
 // 当前正在轮询的重建类型，null 表示未在轮询
-const pollingType = ref<"music" | "source" | null>(null);
+const pollingType = ref<"source" | null>(null);
 
 // 轮询进度的函数（组件卸载时由 useIntervalFn 自动清理，避免内存/请求泄漏）
 const checkStatus = async () => {
@@ -38,10 +38,10 @@ const checkStatus = async () => {
 
 const poll = useIntervalFn(checkStatus, 2000, { immediate: false });
 
-const rebuildSearch = async (all: boolean, type: "music" | "source") => {
+const rebuildSearch = async (all: boolean) => {
   if (isRebuilding.value) return;
 
-  const name = type === "music" ? "音乐" : "资源";
+  const name = "资源";
   if (
     !confirm(
       `确定要重建${all ? "所有" : "没有索引的"}${name}的搜索向量吗？\n这将使用 jieba 分词重新生成搜索向量。`,
@@ -53,11 +53,11 @@ const rebuildSearch = async (all: boolean, type: "music" | "source") => {
   rebuildMsg.value = "正在启动后台任务...";
 
   try {
-    const data = await post(`/api/admin/${type}/rebuild-search`, { all });
+    const data = await post(`/api/admin/source/rebuild-search`, { all });
 
     if (data.success) {
       // 启动每 2 秒一次的轻量级 Redis 状态轮询
-      pollingType.value = type;
+      pollingType.value = "source";
       poll.resume();
     } else {
       rebuildMsg.value = data.message || "启动失败";
@@ -102,36 +102,6 @@ const clearISRCache = async () => {
         </div>
         <div class="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div>重建音乐搜索向量</div>
-            <div class="text-sm text-muted mt-1">
-              使用 jieba 分词重新生成所有音乐的搜索向量，用于全文搜索
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-refresh-cw"
-              :loading="isRebuilding"
-              :disabled="isRebuilding"
-              @click="rebuildSearch(false, 'music')"
-            >
-              {{ isRebuilding ? "重建中..." : "重建未重建索引" }}
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-refresh-cw"
-              :loading="isRebuilding"
-              :disabled="isRebuilding"
-              @click="rebuildSearch(true, 'music')"
-            >
-              {{ isRebuilding ? "重建中..." : "重建所有索引" }}
-            </UButton>
-          </div>
-        </div>
-        <div class="flex items-center justify-between flex-wrap gap-3">
-          <div>
             <div>重建资源搜索向量</div>
             <div class="text-sm text-muted mt-1">
               使用 jieba 分词重新生成所有资源的搜索向量，用于全文搜索
@@ -144,7 +114,7 @@ const clearISRCache = async () => {
               icon="i-lucide-refresh-cw"
               :loading="isRebuilding"
               :disabled="isRebuilding"
-              @click="rebuildSearch(false, 'source')"
+              @click="rebuildSearch(false)"
             >
               {{ isRebuilding ? "重建中..." : "重建未重建索引" }}
             </UButton>
@@ -154,7 +124,7 @@ const clearISRCache = async () => {
               icon="i-lucide-refresh-cw"
               :loading="isRebuilding"
               :disabled="isRebuilding"
-              @click="rebuildSearch(true, 'source')"
+              @click="rebuildSearch(true)"
             >
               {{ isRebuilding ? "重建中..." : "重建所有索引" }}
             </UButton>

@@ -9,7 +9,7 @@
  * ── 如何扩展 ────────────────────────────────────────────────
  * 1. 直接往 SEARCH_ALIASES 里加条目即可，key 是用户输入，value 是规范词数组。
  * 2. key 必须全小写；匹配时会自动忽略大小写与繁简差异。
- * 3. 只影响查询侧：索引（Music/Source.searchVector）完全不需要重建。
+ * 3. 只影响查询侧：索引（Source.searchVector）完全不需要重建。
  * 4. 若别名量很大（上千条），建议改成读库或读 Redis，保持本文件的导出签名不变。
  */
 export const SEARCH_ALIASES: Record<string, string[]> = {

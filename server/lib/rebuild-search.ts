@@ -1,9 +1,8 @@
 import { Pool } from "pg";
 import { buildSourceSearchTokens } from "#server/utils/source";
-import { buildTokens } from "#server/utils/jieba";
 import { setRedisCache, getRedisCache } from "#server/lib/redis";
 
-type RebuildTarget = "music" | "source";
+type RebuildTarget = "source";
 
 type RebuildRow = {
   id: string;
@@ -28,31 +27,6 @@ type RebuildTargetConfig = {
 };
 
 const TARGET_CONFIGS: Record<RebuildTarget, RebuildTargetConfig> = {
-  music: {
-    batchSize: 500,
-    cacheKey: "status:rebuild:music",
-    selectSql: (baseWhere, batchSize) => `SELECT id, title, artist, album
-       FROM "Music"
-       ${baseWhere}
-       ORDER BY id ASC
-       LIMIT ${batchSize};`,
-    updateSql: `UPDATE "Music" as m
-       SET "searchVector" = to_tsvector('simple', t.tokens)
-       FROM (
-         SELECT unnest($1::text[]) as id, unnest($2::text[]) as tokens
-       ) as t
-       WHERE m.id = t.id;`,
-    buildRowTokens: (row) =>
-      buildTokens(row.title || "", row.artist || "", row.album || ""),
-    startLog: (all) =>
-      `[RebuildMusicSearch] 开始重建音乐全文索引... 模式: ${all ? "全量" : "仅增量"}`,
-    batchErrorLog: (ids) =>
-      `[RebuildMusicSearch] 批次更新失败，范围: ${ids[0]} ~ ${ids[ids.length - 1]}`,
-    successLog: (totalUpdated, failedBatches) =>
-      `[RebuildMusicSearch] 音乐全文索引重建结束，共处理 ${totalUpdated} 条记录，失败批次 ${failedBatches}。`,
-    fatalErrorLog: "[RebuildMusicSearch] 索引重建后台任务发生严重异常:",
-    closePoolErrorLog: "[RebuildMusicSearch] 关闭连接池失败:",
-  },
   source: {
     batchSize: 200,
     cacheKey: "status:rebuild:source",
@@ -76,7 +50,7 @@ const TARGET_CONFIGS: Record<RebuildTarget, RebuildTargetConfig> = {
 
 /**
  * 重复触发重建时的 423 错误。
- * label 为「音乐」「资源」等业务名，文案与各端点旧实现逐字一致。
+ * label 为「资源」等业务名，用于拼接重复触发提示。
  */
 export const rebuildAlreadyRunning = (label: string) =>
   createError({
@@ -224,6 +198,5 @@ export function createSearchRebuildTask(target: RebuildTarget) {
  * 避免两个入口各持一个控制器导致同名索引被并发重建。
  */
 export const rebuildTasks = {
-  music: createSearchRebuildTask("music"),
   source: createSearchRebuildTask("source"),
 } as const;

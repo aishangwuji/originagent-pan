@@ -48,31 +48,6 @@ export default defineNuxtConfig({
             ban: 60,
           },
           {
-            path: "/api/music/search",
-            max: 30,
-            duration: 60,
-            ban: 180,
-          },
-          {
-            path: "/api/music/recent",
-            max: 30,
-            duration: 60,
-            ban: 30,
-          },
-          {
-            path: "/api/music/feedback",
-            max: 10,
-            duration: 300,
-            ban: 60,
-          },
-          {
-            path: "/api/music/**",
-            pattern: true,
-            max: 120,
-            duration: 300,
-            ban: 90,
-          },
-          {
             path: "/api/source/geturl",
             max: 15,
             duration: 30,
@@ -149,7 +124,7 @@ export default defineNuxtConfig({
           display: "standalone", // 独立应用模式，隐藏浏览器地址栏和导航条，体验类似原生 App
           background_color: "#f1e6cb", // 应用启动页的背景颜色（羊皮纸）
           theme_color: "#f1e6cb", // 系统状态栏、标题栏的颜色（羊皮纸）
-          categories: ["music", "entertainment"], // 应用分类（应用商店检索用）
+          categories: ["utilities", "entertainment"], // 应用分类（应用商店检索用）
 
           // 供不同设备、不同场景调用的应用图标
           icons: [
@@ -288,7 +263,7 @@ export default defineNuxtConfig({
   colorMode: {
     preference: "light",
     fallback: "light",
-    storageKey: "xiageba-color-mode",
+    storageKey: "polaris-color-mode",
     disableTransition: true,
   },
   features: {
@@ -303,10 +278,6 @@ export default defineNuxtConfig({
     "/": {
       ssr: true,
       isr: 300,
-    },
-    "/music/**": {
-      ssr: true,
-      // isr: 60 * 60 * 24 * 30,
     },
     "/source/**": {
       ssr: true,

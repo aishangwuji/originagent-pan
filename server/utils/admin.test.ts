@@ -88,7 +88,7 @@ describe("paginated", () => {
     });
   });
 
-  it("total=0 时 totalPages=0（与原 music 搜索分支一致）", () => {
+  it("total=0 时 totalPages=0", () => {
     expect(paginated([], 0, { page: 1, pageSize: 20, skip: 0 }).totalPages).toBe(
       0,
     );
@@ -97,7 +97,7 @@ describe("paginated", () => {
 
 describe("parseBatchIds", () => {
   it("过滤非法 id 并去重", () => {
-    expect(parseBatchIds(["a", "a", null, 123, {}, "b"], "音乐")).toEqual([
+    expect(parseBatchIds(["a", "a", null, 123, {}, "b"], "资源")).toEqual([
       "a",
       "b",
     ]);
@@ -110,21 +110,21 @@ describe("parseBatchIds", () => {
   });
 
   it("非数组拒绝", () => {
-    expect(() => parseBatchIds("abc", "音乐")).toThrowError(
-      expect.objectContaining({ message: "缺少音乐ID列表" }),
+    expect(() => parseBatchIds("abc", "资源")).toThrowError(
+      expect.objectContaining({ message: "缺少资源ID列表" }),
     );
   });
 
   it("超量拒绝（上限 1000）", () => {
     const ids = Array.from({ length: 1001 }, (_, i) => `id${i}`);
-    expect(() => parseBatchIds(ids, "音乐")).toThrowError(
+    expect(() => parseBatchIds(ids, "资源")).toThrowError(
       expect.objectContaining({ message: "单次最多操作 1000 条" }),
     );
   });
 
   it("过滤后为空时拒绝", () => {
-    expect(() => parseBatchIds([1, 2, null], "音乐")).toThrowError(
-      expect.objectContaining({ message: "音乐ID列表为空" }),
+    expect(() => parseBatchIds([1, 2, null], "资源")).toThrowError(
+      expect.objectContaining({ message: "资源ID列表为空" }),
     );
   });
 });

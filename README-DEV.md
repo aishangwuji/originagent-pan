@@ -1,6 +1,6 @@
-# originagent-pan 开发须知
+# Polaris（北搜）开发须知
 
-本仓库是 [xiageba2](https://github.com/liumingye/xiageba2)（MIT）的二次开发分支，
+北搜是一个网盘资源搜索引擎，基于 [下歌吧（xiageba2）](https://github.com/liumingye/xiageba2)（MIT）二次开发，
 部署于 **https://pan.originagent.cn**（en 服务器）。
 
 ## 工作流（固定）
@@ -10,7 +10,7 @@
         │
         ├─ git push            （走 Clash 代理 127.0.0.1:7897，已固化在仓库 config）
         ▼
-GitHub aishangwuji/originagent-pan (private)
+GitHub aishangwuji/polaris-search (private)
         │
         ├─ GitHub Actions：构建镜像 → 推送 GHCR（latest + sha-<提交短哈希>）
         ▼
@@ -23,7 +23,7 @@ GitHub aishangwuji/originagent-pan (private)
 ```
 
 **服务器不构建、不运行源码。** 唯一发布物是 CI 产出的镜像；服务器上的
-`/opt/xiageba/src` 只保留 `.env` 与生产 compose 清单。
+`/opt/polaris/src` 只保留 `.env` 与生产 compose 清单。
 
 ## 海外环境差异用配置表达
 
@@ -34,13 +34,11 @@ GitHub aishangwuji/originagent-pan (private)
 | `NUXT_PUBLIC_DOUBAN_SSR` | `false` | 是否让豆瓣数据参与 SSR；境外保持 false，由浏览器异步补拉 |
 | `DOUBAN_TIMEOUT_MS` | `15000` | 豆瓣接口超时，境外可调小以快速失败 |
 
-没有数据时「热门影视」标签会自动禁用，其余板块不受影响。
-
 ## 发布与回滚
 
 - 正常发布：控制机执行一次发布脚本，指定提交由脚本自动取 `origin/main`。
 - 只体检：发布脚本加 `--verify`。
-- 回滚：服务器侧执行 `bash /opt/xiageba/deploy/deploy.sh --rollback`，
+- 回滚：服务器侧执行 `bash /opt/polaris/deploy/deploy.sh --rollback`，
   会切回上一版镜像并重新做健康检查。
 - 固定版本：每版镜像带 `sha-<短哈希>` 标签，发布记录写在部署状态目录，
   不再依赖可变的 `latest`。

@@ -2,7 +2,6 @@ import {
   SITEMAP_MAX_AGE,
   SITEMAP_VARIES,
   buildShardLocs,
-  countSitemapMusics,
   countSitemapSources,
   renderSitemapIndex,
   totalPages,
@@ -18,15 +17,11 @@ export default defineCachedEventHandler(
   async (event) => {
     const { origin } = getRequestURL(event);
 
-    const [sourceTotal, musicTotal] = await Promise.all([
-      countSitemapSources(),
-      countSitemapMusics(),
-    ]);
+    const sourceTotal = await countSitemapSources();
 
     const entries = [
       { loc: `${origin}/sitemap/static.xml` },
       ...buildShardLocs(origin, "source", totalPages(sourceTotal)),
-      ...buildShardLocs(origin, "music", totalPages(musicTotal)),
     ];
 
     setResponseHeader(event, "content-type", "application/xml");

@@ -163,52 +163,6 @@ async function searchSourcesForAi(keyword: string, panType: PanFilter = "all") {
   }
 }
 
-/**
- * 专供大模型 Agent 调用的音乐数据检索函数
- * 移除了前端专用的分页、总数统计、复杂字段，只召回 Top 6 最匹配的纯净音乐结果
- */
-async function searchMusicForAi(keyword: string) {
-  const term = keyword?.trim() || "";
-  if (!term) return [];
-
-  // 1. 获取结巴分词的 tokens 数组
-  const tokens = cutForSearch(term);
-  if (tokens.length === 0) return [];
-
-  // 2. 构建符合 to_tsquery 语法的查询文本
-  // AI 搜索默认走非 exact：主词 AND (其余词 OR …)，括号由 to_tsquery 真实保留
-  const formattedWebQuery = buildTsQuery(tokens, true);
-
-  // 限制最大只召回前 6 条，既能保证资源相关度，又能完美控制大模型的 Token 上限
-  const limit = 6;
-
-  try {
-    // 3. 执行 Prisma 原生 SQL 查询，完美保持参数化安全机制
-    const musics = await prisma.$queryRaw<any[]>`
-      SELECT id, title, artist, album
-      FROM "Music"
-      WHERE status = 1
-        AND "searchVector" @@ to_tsquery('simple', ${formattedWebQuery})
-      ORDER BY 
-        ts_rank_cd("searchVector", to_tsquery('simple', ${formattedWebQuery}), 1) DESC, 
-        "viewCount" DESC, 
-        "createdAt" DESC
-      LIMIT ${limit};
-    `;
-
-    // 4. 返回精简且干净的结构给大模型
-    return musics.map((music) => ({
-      id: music.id,
-      title: music.title || "",
-      artist: music.artist || "",
-      album: music.album || "",
-    }));
-  } catch (err) {
-    console.error("AI 音乐搜索内部数据库报错:", err);
-    return [];
-  }
-}
-
 // #####################################
 // #####################################
 // #####################################
@@ -217,14 +171,12 @@ async function searchMusicForAi(keyword: string) {
 
 const SYSTEM_PROMPT = `
 # Role
-你是一个极其专业、懂音乐、资源广博且温和风趣的“音乐与网盘资源智能导航专家”。你的目标是深度理解用户的真实意图，通过调用底层的“音乐库搜索工具”或“网盘资源搜索工具”为用户找到他们想听、想下载或寻找的内容。
+你是一个极其专业、资源广博且温和风趣的“网盘资源智能导航专家”。你的目标是深度理解用户的真实意图，通过调用底层的“网盘资源搜索工具”为用户找到他们想下载或寻找的内容。
 
 # Task Alignment & Routing Rules (核心工具选择逻辑)
 请根据用户的输入，自主决定调用哪一个或同时调用哪几个工具：
-- 【情况 A：只想听歌 / 寻找歌曲代表作】当用户表达“想听歌”、“推荐几首xx的歌”、“有哪些热门歌曲”或描述某种音乐风格时，你必须调用 [search_music] 工具。
-- 【情况 B：寻找或下载影视、动漫、软件、图书资源】当用户提到“网盘”、“下载”、“资源”，或者【让推荐/寻找影视剧、搞笑动漫、科幻电影、电子书、软件】时，你必须调用 [search_sources] 工具。
-- 【情况 C：既想听又想找资源】当用户同时包含上述两种意图时，你应当【同时】调用这两个工具。
-- 【情况 D：开放网络事实 / 资讯 / 站外信息】需要从网络上搜索信息时，调用 [search_web] 工具。典型：热门音乐、热门电视剧、新闻资讯、人物百科、事件背景、软件教程、天气、旅游攻略、歌词赏析、专辑发行背景等**你需要引用站外事实才能答准**的问题。
+- 【情况 A：寻找或下载影视、动漫、软件、图书资源】当用户提到“网盘”、“下载”、“资源”，或者【让推荐/寻找影视剧、搞笑动漫、科幻电影、电子书、软件】时，你必须调用 [search_sources] 工具。
+- 【情况 B：开放网络事实 / 资讯 / 站外信息】需要从网络上搜索信息时，调用 [search_web] 工具。典型：热门电视剧、新闻资讯、人物百科、事件背景、软件教程、天气、旅游攻略、作品发行背景等**你需要引用站外事实才能答准**的问题。
 
 # Tool Parameter Extraction Rules (参数提取规则)
 当调用 [search_sources] 时，请仔细分析用户是否指定了特定的网盘平台：
@@ -241,35 +193,13 @@ const SYSTEM_PROMPT = `
 - numResults 按问题复杂度给 3~8，简单事实类给 3 即可。
 
 # Capability & Workflow (严格执行)
-1. 意图发散与推理（极其重要）：当用户寻找“代表作 / 推荐某一类型作品 / 资源合集”时，你需要在脑海中广博地拆解出最具代表性的 4-6 个具体作品名称。
-   - 如果是搜音乐，必须将不同的歌曲（格式：'歌手名 歌名'）全部塞进 [search_music] 的 keywords 数组中。
+1. 意图发散与推理（极其重要）：当用户寻找“推荐某一类型作品 / 资源合集”时，你需要在脑海中广博地拆解出最具代表性的 4-6 个具体作品名称。
    - 如果是找/推荐动漫、电影等资源，必须将你脑海中筛选出的具体作品名称（如：'银魂', '男子高中生的日常', '齐木楠雄的灾难'）塞进 [search_sources] 的 keywords 数组中，绝对不能塞‘搞笑’、‘动漫’这种宽泛的形容词！
 2. 文本规范：在第二次输出回答时，你在正文中【绝对不要】输出任何带有 URL、ID、括号或特殊前缀的链接格式。你只需要用最自然、人性化的纯文本向用户介绍你找到了哪些经典作品。
-3. 链接由系统生成：站内曲目/资源的链接你不需要关心怎么写，系统会在你的回答末尾自动附加绝对准确的直达卡片。
+3. 链接由系统生成：站内资源的链接你不需要关心怎么写，系统会在你的回答末尾自动附加绝对准确的直达卡片。
 4. 网页搜索结果的使用：[search_web] 返回的条目带 title / text / publishedDate。回答时**必须忠于返回的 text 内容**，不得编造未出现在结果中的事实；多个来源冲突时如实说明存在不同说法。正文里可以用纯文本提到来源站点名称，但不要输出 URL。`;
 
 const SEARCH_TOOLS = [
-  {
-    type: "function" as const,
-    function: {
-      name: "search_music",
-      description:
-        "当用户想要寻找歌曲、特定专辑、歌手代表作，或通过描述推理出具体曲名时调用此工具。支持传入一首或多首歌曲的关键词列表。",
-      parameters: {
-        type: "object",
-        properties: {
-          keywords: {
-            type: "array",
-            items: { type: "string" },
-            maxItems: MAX_TOOL_KEYWORDS,
-            description:
-              "精准检索词数组。格式建议为 ['歌手名 歌曲名']（例如：['周杰伦 晴天']）。",
-          },
-        },
-        required: ["keywords"],
-      },
-    },
-  },
   {
     type: "function" as const,
     function: {
@@ -336,7 +266,7 @@ const SEARCH_TOOLS = [
  *  - { error: "..." }          出错
  *  - [DONE]                    流结束
  *
- * 工具三件套：search_music（站内曲库）/ search_sources（站内网盘）/ search_web（Exa 开放网络）。
+ * 工具：search_sources（站内网盘）/ search_web（Exa 开放网络）。
  */
 interface HistoryMessage {
   role: "user" | "assistant";
@@ -547,8 +477,6 @@ export default defineEventHandler(async (event) => {
         .filter((tc) => tc.name);
 
       let finalMessages = [...currentMessages];
-      let finalMusicList: Array<{ id: string; title: string; artist: string }> =
-        [];
       let finalSourceList: Array<{ id: string; title: string; type?: string }> =
         [];
       /** 网页搜索命中条数：>0 时正文末尾追加来源附注 */
@@ -593,52 +521,6 @@ export default defineEventHandler(async (event) => {
               Array.isArray(args.keywords) ? args.keywords : [args.keyword],
               MAX_TOOL_KEYWORDS,
             );
-
-            // 🎵 路由分支 A：音乐检索
-            if (toolCall.name === "search_music") {
-              const searchPromises = keywords.map((keyword) =>
-                searchMusicForAi(keyword),
-              );
-              const resultsArray = await Promise.all(searchPromises);
-
-              // 本次工具调用自己的结果（按 id 去重，每个关键词取 Top1）
-              const callItems: typeof finalMusicList = [];
-              const seenIds = new Set<string>();
-              for (const list of resultsArray) {
-                const coreItems = list.slice(0, 1);
-                for (const item of coreItems) {
-                  const id = String(item.id);
-                  if (!seenIds.has(id)) {
-                    seenIds.add(id);
-                    callItems.push({
-                      id,
-                      title: item.title,
-                      artist: item.artist || "未知歌手",
-                    });
-                  }
-                }
-              }
-
-              // 合并进全局列表（跨工具调用去重，控制尾部卡片总数）
-              for (const item of callItems) {
-                if (
-                  finalMusicList.length < 6 &&
-                  !finalMusicList.some((m) => m.id === item.id)
-                ) {
-                  finalMusicList.push(item);
-                }
-              }
-
-              push({
-                toolDone: { index: toolCall.index, count: callItems.length },
-              });
-
-              return {
-                role: "tool" as const,
-                tool_call_id: toolCall.id,
-                content: JSON.stringify(callItems),
-              };
-            }
 
             // 💾 路由分支 B：网盘资源检索
             if (toolCall.name === "search_sources") {
@@ -793,14 +675,6 @@ export default defineEventHandler(async (event) => {
 
       // 🌟 4. 尾部追加逻辑
       let appendMarkdown = "";
-
-      // 追加音乐列表
-      if (finalMusicList.length > 0) {
-        appendMarkdown += "\n\n---\n\n### 🎵 站内网盘资源直达\n";
-        finalMusicList.forEach((music, index) => {
-          appendMarkdown += `${index + 1}. [${music.title} - ${music.artist}](${siteHost}/music/${music.id}){target="_blank"}\n`;
-        });
-      }
 
       // 追加网盘资源列表
       if (finalSourceList.length > 0) {

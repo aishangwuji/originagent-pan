@@ -16,30 +16,22 @@ export default defineOpsHandler(
     const dbStartedAt = Date.now();
 
     const [
-      feedbackPending,
-      feedbackTotal,
       linesTotal,
       linesEnabled,
       archiveActive,
       archiveInvalid,
       archiveTotal,
-      musicTotal,
-      musicDisabled,
       announcementsActive,
       callsTotal,
       callsSuccess,
       callsAgg,
       redisCfg,
     ] = await Promise.all([
-      prisma.feedback.count({ where: { status: "PENDING" } }),
-      prisma.feedback.count(),
       prisma.apiList.count(),
       prisma.apiList.count({ where: { status: 1 } }),
       prisma.searchArchive.count({ where: { status: 1 } }),
       prisma.searchArchive.count({ where: { status: 0 } }),
       prisma.searchArchive.count(),
-      prisma.music.count(),
-      prisma.music.count({ where: { status: 0 } }),
       prisma.announcement.count({ where: { status: "ACTIVE" } }),
       prisma.searchCallLog.count({ where: { createdAt: { gte: dayAgo } } }),
       prisma.searchCallLog.count({
@@ -71,10 +63,6 @@ export default defineOpsHandler(
         },
       },
       counts: {
-        feedback: {
-          pending: feedbackPending,
-          total: feedbackTotal,
-        },
         searchLines: {
           enabled: linesEnabled,
           disabled: Math.max(0, linesTotal - linesEnabled),
@@ -84,10 +72,6 @@ export default defineOpsHandler(
           active: archiveActive,
           invalid: archiveInvalid,
           total: archiveTotal,
-        },
-        music: {
-          disabled: musicDisabled,
-          total: musicTotal,
         },
         announcements: {
           active: announcementsActive,

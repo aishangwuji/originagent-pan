@@ -72,9 +72,9 @@ const features = [
     desc: "资源库每日增量更新，热门影视、新歌上线当天就能搜到。",
   },
   {
-    icon: "i-lucide-music",
-    title: "音乐下载",
-    desc: "超多的热门歌曲下载，歌词、音质一目了然。",
+    icon: "i-lucide-film",
+    title: "影视资源",
+    desc: "热门影视、动漫、综艺与纪录片资源一站检索。",
   },
   {
     icon: "i-lucide-book-open",
@@ -86,7 +86,7 @@ const features = [
 const steps = [
   {
     title: "输入关键词",
-    desc: "在搜索框输入歌名、剧名或资源名，支持拼音与模糊匹配。",
+    desc: "在搜索框输入剧名、书名或资源名，支持拼音与模糊匹配。",
   },
   {
     title: "挑选资源",
@@ -118,9 +118,9 @@ const testimonials = [
   {
     avatar: "/img/app/avatar-3.svg",
     name: "阿左",
-    role: "独立音乐人",
+    role: "自媒体创作者",
     rating: 5,
-    quote: "冷门专辑基本都能搜到，音质比我预期好很多，现在上下班路上一直在用。",
+    quote: "冷门老片和纪录片基本都能搜到，目录结构清楚，现在整理片单一直在用。",
   },
   {
     avatar: "/img/app/avatar-4.svg",
@@ -178,7 +178,7 @@ const faqs = [
 
 useSeoMeta({
   title: "APP 下载 · 公开网盘搜索引擎",
-  description: `下载 ${siteShortTitle} 安卓客户端：百万网盘资源一站搜索，音乐、小说、影视、软件全部免费，无广告，链接可用性实时检测。`,
+  description: `下载 ${siteShortTitle} 安卓客户端：百万网盘资源一站搜索，小说、影视、软件全部免费，无广告，链接可用性实时检测。`,
   ogTitle: "APP 下载 · 公开网盘搜索引擎",
   ogDescription: `百万网盘资源一站搜索，免费无广告，立即下载 ${siteShortTitle} 安卓客户端。`,
   ogImage: previewImage,
@@ -258,7 +258,7 @@ useHead({
           <p
             class="mt-4 max-w-xl text-base leading-relaxed text-muted sm:text-[1.05rem]"
           >
-            音乐、小说、影视、软件、教程 —— 一个关键词搜遍全网公开网盘。
+            小说、影视、软件、教程 —— 一个关键词搜遍全网公开网盘。
             免注册、免费、无广告，链接可用性实时检测。
           </p>
 

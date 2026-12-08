@@ -7,7 +7,7 @@ import { isIP } from "node:net";
  * - 只有「直连对端」属于 TRUSTED_PROXY_IPS 时才读取转发头；否则一律用 TCP 对端地址。
  * - X-Forwarded-For 从右往左取第一个非可信地址。最左值可被客户端伪造，绝不能使用。
  * - CF-Connecting-IP 默认不信任，除非显式设置 TRUST_CF_CONNECTING_IP=1，
- *   且反向代理必须覆盖该头（见 deploy/nginx-xiageba.conf.example）。
+ *   且反向代理必须覆盖该头（见 deploy/nginx-polaris.conf.example）。
  */
 
 const DEFAULT_TRUSTED_PROXIES = "127.0.0.1,::1";

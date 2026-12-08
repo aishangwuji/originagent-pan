@@ -39,17 +39,13 @@ const props = defineProps<{
 }>();
 
 const TOOL_LABELS: Record<string, string> = {
-  search_music: "检索音乐库",
   search_sources: "检索网盘资源",
   search_web: "网页搜索",
 };
 
 const suggestions = [
   { icon: "i-lucide-tv", text: "最近热门的电视剧" },
-  { icon: "i-lucide-music", text: "我想听周杰伦的歌" },
-  { icon: "i-lucide-moon", text: "推荐几首适合深夜听的歌" },
   { icon: "i-lucide-film", text: "找几部搞笑动漫的资源" },
-  { icon: "i-lucide-music", text: "最近热门的音乐" },
   { icon: "i-lucide-newspaper", text: "最近热门资讯" },
   { icon: "i-lucide-search", text: "《银魂》全集百度网盘" },
 ];
@@ -82,8 +78,8 @@ const textOf = (message: UiMessage): string =>
 const stripResourceDirect = (content: string): string =>
   content
     // ⚠️ 必须带 u 标志：emoji 是增补平面字符，非 u 模式下字符类按 UTF-16 码元匹配，
-    // [🎵💾] 里的 🎵 会被拆成两个代理对码元，永远匹配不到，整个替换失效
-    .replace(/\n?---\n+###\s*[🎵💾]\s*站内网盘资源直达[\s\S]*$/u, "")
+    // [💾] 里的 emoji 会被拆成代理对码元，永远匹配不到，整个替换失效
+    .replace(/\n?---\n+###\s*[💾]\s*站内网盘资源直达[\s\S]*$/u, "")
     .trim();
 
 /** UChatMessages 的插槽属性是 AI SDK 的 UIMessage 类型，这里转成自己的结构 */
@@ -466,7 +462,7 @@ onUnmounted(() => {
         </div>
         <h2 class="text-lg font-medium mb-2">AI 智能搜索</h2>
         <p class="text-sm text-muted max-w-md mx-auto mb-6">
-          告诉我你想找什么音乐或资源，描述模糊也没关系。支持多轮对话，可以接着上文继续问。
+          告诉我你想找什么资源，描述模糊也没关系。支持多轮对话，可以接着上文继续问。
         </p>
         <div class="flex flex-wrap justify-center gap-2">
           <UButton
@@ -545,7 +541,7 @@ onUnmounted(() => {
                 />
               </UChatReasoning>
 
-              <!-- 工具调用（检索音乐库 / 网盘资源） -->
+              <!-- 工具调用（网盘资源检索） -->
               <UChatTool
                 v-else-if="part.type === 'tool'"
                 :text="

@@ -5,7 +5,7 @@ import {
   getStorageTypeFriendShortFromFilter,
   type PanFilter,
 } from "#shared/utils";
-import { useMusicStore } from "~/stores/music";
+import { useSearchStore } from "~/stores/search";
 import { safeMarkdownPlugins } from "~/utils/comark-safe";
 import type { ApiErrorResponse } from "~/utils/type";
 import { useShare } from "@vueuse/core";
@@ -198,9 +198,9 @@ const goBack = () => {
   router.back();
 };
 
-const musicStore = useMusicStore();
+const searchStore = useSearchStore();
 onMounted(() => {
-  musicStore.searchType = "resource";
+  searchStore.searchType = "resource";
 });
 </script>
 

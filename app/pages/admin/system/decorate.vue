@@ -219,7 +219,7 @@ const reset = async () => {
             class="w-full"
           />
           <p class="text-color-500 text-xs mt-2">
-            建议不超过 10 个字符，用于内页标题后缀（如「歌名 - 短标题」）
+            建议不超过 10 个字符，用于内页标题后缀（如「资源名 - 短标题」）
           </p>
         </div>
         <div>

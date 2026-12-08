@@ -2,38 +2,16 @@ import { defineStore, skipHydrate, storeToRefs } from "pinia";
 import { useLocalStorage } from "@vueuse/core";
 export { storeToRefs };
 
-export interface DownloadOption {
-  quality: string;
-  url: string;
-}
+export type SearchType = "resource" | "ai";
 
-export interface MusicSearch {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  cover: string;
-  quality: string[];
-}
-
-export interface Music {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  cover: string;
-  lyrics: string;
-  playUrl: string;
-  downloads: DownloadOption[];
-  status: number; // 1=启用 0=停用（后台管理用）
-}
-
-export const useMusicStore = defineStore("music", () => {
+export const useSearchStore = defineStore("search", () => {
   const searchHistory = useLocalStorage<string[]>("searchHistory", []);
-  const searchType = useLocalStorage<"resource" | "music" | "ai">(
-    "searchType",
-    "resource",
-  );
+  const searchType = useLocalStorage<SearchType>("searchType", "resource");
+
+  // 旧版本曾把音乐作为搜索类型持久化，升级后统一归到资源搜索
+  if ((searchType.value as string) === "music") {
+    searchType.value = "resource";
+  }
 
   const addSearchHistory = (keyword: string) => {
     if (!keyword.trim()) return;

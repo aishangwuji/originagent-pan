@@ -1,6 +1,6 @@
 import { prisma } from "#server/lib/prisma";
 
-type HotWordType = "music" | "resource";
+type HotWordType = "resource";
 
 interface HotWord {
   word: string;
@@ -8,7 +8,7 @@ interface HotWord {
   type: HotWordType;
 }
 
-const VALID_TYPES: HotWordType[] = ["music", "resource"];
+const VALID_TYPES: HotWordType[] = ["resource"];
 
 export default defineEventHandler(async (event) => {
   const method = event.method;
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
       .map((h) => ({
         word: h.word.trim(),
         weight: Math.max(1, Math.min(999, parseInt(h.weight + "") || 1)),
-        type: VALID_TYPES.includes(h.type) ? h.type : "music",
+        type: VALID_TYPES.includes(h.type) ? h.type : "resource",
       }))
       .sort((a, b) => b.weight - a.weight);
 

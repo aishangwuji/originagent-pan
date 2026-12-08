@@ -23,15 +23,12 @@ export interface NoticeResult {
   errors: string[];
 }
 
-/** 站点简称的解析顺序与邮件保持一致：环境变量 → 后台配置 → 默认值 */
+/** 站点简称：后台配置 → 默认值 */
 const getSiteTitle = async (): Promise<string> => {
-  const fromEnv = (process.env.SMTP_FROM_NAME || "").trim();
-  if (fromEnv) return fromEnv;
-
   try {
-    return (await getConfigValue("site_seo_short_title")) || "下歌吧";
+    return (await getConfigValue("site_seo_short_title")) || "北搜";
   } catch {
-    return "下歌吧";
+    return "北搜";
   }
 };
 

@@ -2,7 +2,6 @@
 import {
   CircleSlash,
   RotateCcw,
-  ArrowRight,
   AlertTriangle,
   Filter,
 } from "@lucide/vue";
@@ -26,7 +25,6 @@ defineOptions({
   name: "SearchPage",
 });
 
-const config = useRuntimeConfig();
 const route = useRoute();
 const router = useRouter();
 
@@ -127,13 +125,9 @@ const currentPage = computed(() =>
   Math.max(1, parseInt(route.query.page as string) || 1),
 );
 const searchKeyword = computed(() => (route.query.q as string) || "");
-const searchType = computed(() => {
-  const t = route.query.type as string;
-  if (t === "music") return "music";
-  if (t === "ai") return "ai";
-  return "resource";
-});
-const isMusic = computed(() => searchType.value === "music");
+const searchType = computed<"resource" | "ai">(() =>
+  route.query.type === "ai" ? "ai" : "resource",
+);
 const isAi = computed(() => searchType.value === "ai");
 
 // 筛选参数
@@ -212,15 +206,13 @@ const updateFilter = (key: string, value: string | string[] | boolean) => {
   }
 
   // 保持其他筛选条件（资源专属）
-  if (!isMusic.value) {
-    if (timeFilter.value !== "any" && key !== "time")
-      query.time = timeFilter.value;
-    if (panFilter.value !== "all" && key !== "pan") query.pan = panFilter.value;
-    if (sortFilter.value !== "default" && key !== "sort")
-      query.sort = sortFilter.value;
-    if (fileTypeFilter.value.length > 0 && key !== "fileType")
-      query.fileType = fileTypeFilter.value;
-  }
+  if (timeFilter.value !== "any" && key !== "time")
+    query.time = timeFilter.value;
+  if (panFilter.value !== "all" && key !== "pan") query.pan = panFilter.value;
+  if (sortFilter.value !== "default" && key !== "sort")
+    query.sort = sortFilter.value;
+  if (fileTypeFilter.value.length > 0 && key !== "fileType")
+    query.fileType = fileTypeFilter.value;
   if (exactFilter.value && key !== "exact") query.exact = "true";
   router.push({ path: "/search", query });
 };
@@ -245,20 +237,17 @@ const {
   status,
 } = await useLazyFetch<PaginatedResponse>(
   () => {
-    const base = isMusic.value ? "/api/music/search" : "/api/source/search";
     const params = new URLSearchParams({
       q: searchKeyword.value,
       page: currentPage.value.toString(),
-      pageSize: isMusic.value ? "20" : "10",
+      pageSize: "10",
     });
-    if (!isMusic.value) {
-      if (timeFilter.value !== "any") params.set("time", timeFilter.value);
-      if (panFilter.value !== "all") params.set("pan", panFilter.value);
-      if (sortFilter.value !== "default") params.set("sort", sortFilter.value);
-      fileTypeFilter.value.forEach((type) => params.append("type", type));
-    }
+    if (timeFilter.value !== "any") params.set("time", timeFilter.value);
+    if (panFilter.value !== "all") params.set("pan", panFilter.value);
+    if (sortFilter.value !== "default") params.set("sort", sortFilter.value);
+    fileTypeFilter.value.forEach((type) => params.append("type", type));
     if (exactFilter.value) params.set("exact", "true");
-    return `${base}?${params.toString()}`;
+    return `/api/source/search?${params.toString()}`;
   },
   {
     key: () =>
@@ -286,9 +275,7 @@ const {
 // 跳过时不会被翻回 false，会让 AI 模式永远转圈。
 const loading = computed(() => status.value === "pending");
 
-const results = computed<MusicSearch[] | ISourceItem[]>(
-  () => pageData.value?.data || [],
-);
+const results = computed<ISourceItem[]>(() => pageData.value?.data || []);
 const total = computed(() => pageData.value?.total || 0);
 const totalPages = computed(() => pageData.value?.totalPages || 0);
 const tokens = computed(() => (pageData.value as any)?.tokens || []);
@@ -385,7 +372,7 @@ const pageTitle = computed(() => {
   if (isAi.value) {
     return q ? `${q} - AI 搜索` : "AI 搜索";
   }
-  const label = isMusic.value ? "歌曲" : "资源";
+  const label = "资源";
   if (q && results.value.length > 0) {
     return `"${q}" - 第${currentPage.value}页 - 搜索${label}`;
   }
@@ -397,14 +384,14 @@ const pageTitle = computed(() => {
 
 const pageDescription = computed(() => {
   const q = searchKeyword.value;
-  const label = isMusic.value ? "歌曲" : "网盘资源";
+  const label = "网盘资源";
   if (q && total.value > 0) {
     return `在${siteShortTitle}搜索"${q}"，共找到 ${total.value} 个相关${label}。`;
   }
   if (q) {
     return `在${siteShortTitle}搜索"${q}"的相关结果。`;
   }
-  return `${siteShortTitle}搜索 - 免费下载高品质音乐与网盘资源。`;
+  return `${siteShortTitle}搜索 - 免费查找与下载网盘资源。`;
 });
 
 useSeoMeta({
@@ -420,9 +407,6 @@ const keywords = [
   searchKeyword.value,
   ...tokens.value,
   siteShortTitle,
-  "音乐下载",
-  "MP3下载",
-  "FLAC下载",
   "网盘搜索",
   "网盘下载",
 ];
@@ -444,7 +428,7 @@ useHead({
   ],
 });
 
-const switchType = (type: "music" | "resource" | "ai") => {
+const switchType = (type: "resource" | "ai") => {
   if (type === searchType.value) return;
   const arr = [`type=${type}`];
   const q = searchKeyword.value;
@@ -493,11 +477,6 @@ const showLocalResults = computed(() =>
           type: 'resource',
           label: '搜资源',
           icon: 'i-lucide-folder',
-        },
-        {
-          type: 'music',
-          label: '搜音乐',
-          icon: 'i-lucide-music',
         },
         {
           type: 'ai',
@@ -556,8 +535,7 @@ const showLocalResults = computed(() =>
 
       <div
         v-else-if="loading && searchKeyword"
-        class="space-y-2"
-        :class="{ 'mt-3': !isMusic }"
+        class="space-y-2 mt-3"
         aria-busy="true"
         aria-label="正在加载搜索结果"
       >
@@ -580,14 +558,7 @@ const showLocalResults = computed(() =>
       </div>
 
       <div v-else-if="searchKeyword" class="space-y-2">
-        <h2 v-if="isMusic && results.length > 0" class="text-muted text-sm mb-3">
-          搜索"<span class="text-primary-400">{{ searchKeyword }}</span
-          >"找到 {{ total }} 首歌曲
-          <span v-if="totalPages > 1" class="ml-2"
-            >（第 {{ currentPage }} / {{ totalPages }} 页）</span
-          >
-        </h2>
-        <h2 v-else-if="!isMusic" class="text-muted text-sm mb-3">
+        <h2 class="text-muted text-sm mb-3">
           搜索"<span class="text-primary-400">{{ searchKeyword }}</span
           >"的结果
           <span v-if="totalPages > 1" class="ml-2"
@@ -595,99 +566,7 @@ const showLocalResults = computed(() =>
           >
         </h2>
 
-        <template v-if="isMusic">
-          <div class="flex flex-wrap items-center gap-2 mb-4">
-            <UButton
-              variant="outline"
-              color="neutral"
-              size="lg"
-              :active="exactFilter"
-              active-color="primary"
-              active-variant="solid"
-              icon="i-lucide-target"
-              @click="updateFilter('exact', !exactFilter)"
-            >
-              精准搜索
-            </UButton>
-            <UButton
-              variant="outline"
-              color="neutral"
-              size="lg"
-              @click="clearFilters"
-              :disabled="!hasFilters"
-              icon="i-lucide-rotate-ccw-square"
-            >
-              清除筛选
-            </UButton>
-          </div>
-
-          <UCard
-            v-for="music in <MusicSearch[]>results"
-            :key="music.id"
-            as="article"
-            class="hover:ring-primary/50"
-            role="article"
-            :ui="{ body: 'p-0!' }"
-          >
-            <NuxtLink
-              :to="`/music/${music.id}`"
-              class="flex items-center gap-3 p-3"
-            >
-              <img
-                :src="music.cover || config.app.baseURL + 'img/cover.png'"
-                :alt="music.title"
-                class="w-12 h-12 rounded-lg object-cover"
-                width="48"
-                height="48"
-                loading="lazy"
-                decoding="async"
-                @error="
-                  ($event.target as HTMLImageElement).src =
-                    config.app.baseURL + 'img/cover.png'
-                "
-              />
-              <div class="flex-1 min-w-0">
-                <h3
-                  class="text-sm font-medium truncate"
-                  v-html="highlight(music.title)"
-                />
-                <p class="text-xs text-muted truncate">
-                  <span v-html="highlight(music.artist)" /><span
-                    v-if="music.album"
-                  >
-                    - <span v-html="highlight(music.album)"
-                  /></span>
-                </p>
-                <div class="flex mt-0.5">
-                  <span
-                    v-if="music.quality"
-                    v-for="q in music.quality"
-                    :key="q"
-                    class="badge"
-                  >
-                    {{ q }}
-                  </span>
-                </div>
-              </div>
-              <ArrowRight class="w-4 h-4 text-muted shrink-0" />
-            </NuxtLink>
-          </UCard>
-
-          <template v-if="results.length === 0">
-            <div class="text-center py-20">
-              <div
-                class="size-20 bg-elevated rounded-full flex items-center justify-center mx-auto mb-4"
-                aria-hidden="true"
-              >
-                <CircleSlash />
-              </div>
-              <p class="text-muted">此搜索关键词暂无结果</p>
-            </div>
-          </template>
-        </template>
-
-        <template v-else>
-          <template v-if="searchKeyword">
+        <template v-if="searchKeyword">
             <div class="flex items-center gap-2 my-3">
               <Filter class="size-4 text-primary" />
               <h2 class="text-muted text-sm">筛选条件</h2>
@@ -764,11 +643,10 @@ const showLocalResults = computed(() =>
                 清除筛选
               </UButton>
             </div>
-          </template>
 
           <SearchResultList
             :keyword="searchKeyword"
-            :disabled="isMusic || currentPage !== 1"
+            :disabled="currentPage !== 1"
             :highlight-html="highlight"
             :filter="panFilter"
             :local-items="showLocalResults ? highlightedResults : []"
@@ -835,16 +713,6 @@ const showLocalResults = computed(() =>
 
 <style scoped>
 @reference "~/assets/css/main.css";
-
-.badge {
-  @apply border border-muted text-muted text-xs;
-  padding: 1px 3px;
-  border-radius: 4px;
-  margin-right: 2px;
-  &:last-child {
-    margin-right: 0;
-  }
-}
 
 .modal-leave-active {
   transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);

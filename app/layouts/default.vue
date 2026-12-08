@@ -71,7 +71,7 @@ const year = new Date().getFullYear();
 
 const extraLinks = [
   {
-    to: "https://github.com/liumingye/xiageba2",
+    to: "https://github.com/aishangwuji/polaris-search",
     label: "GitHub",
     external: true,
   },
@@ -229,7 +229,7 @@ const isMobile = isMobileOrTablet();
     <div class="ornament-rule w-full mb-2" aria-hidden="true">
       <span class="ornament-star">✦</span>
     </div>
-    <p class="footer-motto mb-2">A CHART FOR MUSIC &amp; DISCOVERY</p>
+    <p class="footer-motto mb-2">A CHART FOR RESOURCE DISCOVERY</p>
     <p>&copy; 2015-{{ year }} {{ siteName }} - 公开网盘资源搜索引擎</p>
 
     <div class="flex items-center justify-center gap-x-2 flex-wrap mt-2">

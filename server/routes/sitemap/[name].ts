@@ -3,9 +3,7 @@ import {
   SITEMAP_VARIES,
   STATIC_PAGES,
   assertSitemapPage,
-  countSitemapMusics,
   countSitemapSources,
-  fetchMusicUrls,
   fetchPageUrls,
   fetchSourceUrls,
   parseSitemapName,
@@ -17,10 +15,9 @@ import {
  * sitemap 分片
  * GET /sitemap/static.xml
  * GET /sitemap/source-<n>.xml
- * GET /sitemap/music-<n>.xml
  *
  * 用一个路由承接所有分片：radix3 的动态段会吃到下一个 "/"，
- * 无法表达 "/sitemap-music-:page.xml"，所以文件名整体作为参数，自己解析。
+ * 无法表达 "/sitemap-source-:page.xml"，所以文件名整体作为参数，自己解析。
  * 非法文件名与越界页码都返回 404（错误响应不进缓存）。
  */
 export default defineCachedEventHandler(
@@ -38,7 +35,7 @@ export default defineCachedEventHandler(
       });
     }
 
-    let urls: SitemapUrl[];
+    let urls: SitemapUrl[] = [];
 
     if (shard.kind === "static") {
       const [staticUrls, pageUrls] = await Promise.all([
@@ -54,9 +51,6 @@ export default defineCachedEventHandler(
     } else if (shard.kind === "source") {
       assertSitemapPage(shard.page, await countSitemapSources());
       urls = await fetchSourceUrls(origin, shard.page);
-    } else {
-      assertSitemapPage(shard.page, await countSitemapMusics());
-      urls = await fetchMusicUrls(origin, shard.page);
     }
 
     setResponseHeader(event, "content-type", "application/xml");

@@ -8,7 +8,7 @@ import {
  *
  * 收敛三类在 server/api/admin 下逐文件手写的样板：
  * 1. 分页查询参数解析与列表响应信封（原 8 个 index.ts 逐字重复）
- * 2. 批量操作入参校验（原 music/source 两个 batch.post.ts 重复）
+ * 2. 批量操作入参校验（资源批量操作复用）
  * 3. 「Config 表 KV 配置」读写端点（原 aes/redis/site-seo/web-search-filter 四文件重复）
  *
  * 本模块只依赖 Nitro 自动导入的全局符号（defineEventHandler / readBody /
@@ -57,7 +57,7 @@ export const paginated = <T>(
 
 /**
  * 批量操作入参校验：非空数组、不超上限、过滤非法 id 并去重。
- * label 用于错误文案，如「音乐」「资源」。
+ * label 用于错误文案，如「资源」。
  */
 export const parseBatchIds = (
   ids: unknown,

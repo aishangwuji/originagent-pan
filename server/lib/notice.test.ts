@@ -30,7 +30,6 @@ beforeEach(() => {
   telegramMock.isTelegramConfigured.mockReturnValue(true);
   telegramMock.sendTelegramMessage.mockResolvedValue({ sent: true });
   axiosMock.get.mockResolvedValue({ status: 200 });
-  vi.stubEnv("SMTP_FROM_NAME", "下歌吧");
   vi.stubEnv("MEOW_API", "https://meow.example.com/push?title={title}&content={content}");
 });
 
@@ -45,7 +44,7 @@ describe("sendAdminNotice", () => {
 
     expect(result.channel).toBe("telegram");
     expect(telegramMock.sendTelegramMessage).toHaveBeenCalledWith(
-      "<b>下歌吧 · 账号失效</b>\n夸克网盘",
+      "<b>北搜 · 账号失效</b>\n夸克网盘",
     );
     expect(axiosMock.get).not.toHaveBeenCalled();
   });
@@ -78,7 +77,7 @@ describe("sendAdminNotice", () => {
     await sendAdminNotice("<b>标题</b>", "a & b");
 
     expect(telegramMock.sendTelegramMessage).toHaveBeenCalledWith(
-      "<b>下歌吧 · &lt;b&gt;标题&lt;/b&gt;</b>\na &amp; b",
+      "<b>北搜 · &lt;b&gt;标题&lt;/b&gt;</b>\na &amp; b",
     );
   });
 });

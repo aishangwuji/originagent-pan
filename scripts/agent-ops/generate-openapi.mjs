@@ -159,8 +159,6 @@ const document = {
   tags: [
     { name: "status", description: "状态与健康" },
     { name: "search", description: "搜索线路与存档" },
-    { name: "feedback", description: "用户反馈" },
-    { name: "music", description: "音乐内容" },
     { name: "announcement", description: "公告" },
     { name: "ops", description: "运维动作" },
     { name: "audit", description: "调用审计" },

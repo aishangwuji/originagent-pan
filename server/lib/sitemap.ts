@@ -6,12 +6,11 @@ import { prisma } from "#server/lib/prisma";
  *   /sitemap.xml              → sitemapindex（只列分片地址，不含 URL）
  *   /sitemap/static.xml       → 静态页（数量固定，单文件足够）
  *   /sitemap/source-<n>.xml   → 资源详情页分片
- *   /sitemap/music-<n>.xml    → 音乐详情页分片
  *
- * ⚠️ 分片路径为什么是 /sitemap/<name> 而不是 /sitemap-music-<n>.xml：
+ * ⚠️ 分片路径为什么是 /sitemap/<name> 而不是 /sitemap-source-<n>.xml：
  * Nitro 用 radix3 做路由匹配，而 radix3 的动态段会一直吃到下一个 "/"，
  * 不支持 ":page.xml" 这种「参数 + 静态后缀」的写法 —— 注册出来的路由
- * /sitemap-music-:page.xml 永远匹配不上（实测返回 null）。
+ * /sitemap-source-:page.xml 永远匹配不上（实测返回 null）。
  * 因此统一走 /sitemap/:name 一个路由，由 parseSitemapName 自己解析文件名。
  *
  * sitemap 协议限制（https://www.sitemaps.org/protocol.html）：
@@ -91,12 +90,11 @@ export function totalPages(total: number): number {
 
 export type SitemapShard =
   | { kind: "static" }
-  | { kind: "source"; page: number }
-  | { kind: "music"; page: number };
+  | { kind: "source"; page: number };
 
 /**
  * 解析 /sitemap/:name 里的文件名。
- * 只认 static.xml / source-<n>.xml / music-<n>.xml，其余一律 null（调用方 404）。
+ * 只认 static.xml / source-<n>.xml，其余一律 null（调用方 404）。
  */
 export function parseSitemapName(name: string): SitemapShard | null {
   if (!name.endsWith(".xml")) return null;
@@ -105,13 +103,13 @@ export function parseSitemapName(name: string): SitemapShard | null {
   if (base === "static") return { kind: "static" };
 
   // 严格正整数：parseInt 会把 "1.5" 解析成 1，这里直接不匹配
-  const matched = /^(source|music)-(\d+)$/.exec(base);
+  const matched = /^source-(\d+)$/.exec(base);
   if (!matched) return null;
 
-  const page = Number(matched[2]);
+  const page = Number(matched[1]);
   if (page < 1) return null;
 
-  return { kind: matched[1] as "source" | "music", page };
+  return { kind: "source", page };
 }
 
 /**
@@ -149,18 +147,6 @@ export const countSitemapSources = defineCachedFunction(
   },
 );
 
-/** 音乐总数（缓存 1 小时） */
-export const countSitemapMusics = defineCachedFunction(
-  async (): Promise<number> =>
-    prisma.music.count({
-      where: { status: 1 },
-    }),
-  {
-    name: "sitemap-count-music",
-    maxAge: SITEMAP_MAX_AGE,
-  },
-);
-
 /** 取某一页资源详情的 sitemap 条目（loc 拼成绝对地址） */
 export async function fetchSourceUrls(
   origin: string,
@@ -179,27 +165,6 @@ export async function fetchSourceUrls(
     lastmod: lastmodOf(row.updatedAt, row.createdAt),
     changefreq: "weekly",
     priority: "0.6",
-  }));
-}
-
-/** 取某一页音乐详情的 sitemap 条目（loc 拼成绝对地址） */
-export async function fetchMusicUrls(
-  origin: string,
-  page: number,
-): Promise<SitemapUrl[]> {
-  const rows = await prisma.music.findMany({
-    where: { status: 1 },
-    select: { id: true, createdAt: true, updatedAt: true },
-    orderBy: { createdAt: "desc" },
-    skip: (page - 1) * SITEMAP_PAGE_SIZE,
-    take: SITEMAP_PAGE_SIZE,
-  });
-
-  return rows.map((row) => ({
-    loc: `${origin}/music/${row.id}`,
-    lastmod: lastmodOf(row.updatedAt, row.createdAt),
-    changefreq: "weekly",
-    priority: "0.7",
   }));
 }
 
@@ -259,7 +224,7 @@ ${body}
 /** 组装 index 里的分片地址（与 parseSitemapName 的格式必须保持一致） */
 export function buildShardLocs(
   origin: string,
-  prefix: "source" | "music",
+  prefix: "source",
   pages: number,
 ): SitemapIndexEntry[] {
   return Array.from({ length: pages }, (_, i) => ({

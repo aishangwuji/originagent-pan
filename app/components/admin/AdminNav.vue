@@ -12,7 +12,6 @@ import { onClickOutside } from "@vueuse/core";
 import { buildNavLayoutKey, computeVisibleNavCount } from "~/utils/navOverflow";
 
 import {
-  Music,
   Users,
   Settings,
   MessageSquare,
@@ -61,22 +60,6 @@ interface NavItem {
  * ======================================================= */
 
 const navItems: NavItem[] = [
-  {
-    label: "音乐",
-    icon: Music,
-    children: [
-      {
-        label: "音乐管理",
-        path: "/admin",
-        icon: Database,
-      },
-      {
-        label: "用户反馈",
-        path: "/admin/feedback",
-        icon: MessageSquare,
-      },
-    ],
-  },
   {
     label: "资源",
     icon: FolderOpen,

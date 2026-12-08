@@ -18,9 +18,7 @@ vi.stubGlobal("defineCachedFunction", (fn: unknown) => fn);
 
 const h = vi.hoisted(() => ({
   sourceRows: [] as any[],
-  musicRows: [] as any[],
   sourceCount: 0,
-  musicCount: 0,
   pageParam: "1",
   lastFindManyArgs: null as any,
 }));
@@ -32,13 +30,6 @@ vi.mock("#server/lib/prisma", () => ({
       findMany: async (args: any) => {
         h.lastFindManyArgs = args;
         return h.sourceRows;
-      },
-    },
-    music: {
-      count: async () => h.musicCount,
-      findMany: async (args: any) => {
-        h.lastFindManyArgs = args;
-        return h.musicRows;
       },
     },
   },
@@ -57,7 +48,6 @@ const {
   assertSitemapPage,
   buildShardLocs,
   clampTotal,
-  countSitemapMusics,
   countSitemapSources,
   escapeXml,
   fetchSourceUrls,
@@ -69,9 +59,7 @@ const {
 
 beforeEach(() => {
   h.sourceRows = [];
-  h.musicRows = [];
   h.sourceCount = 0;
-  h.musicCount = 0;
   h.pageParam = "1";
   h.lastFindManyArgs = null;
 });
@@ -82,8 +70,8 @@ describe("escapeXml", () => {
   });
 
   it("普通 URL 原样返回", () => {
-    expect(escapeXml("https://so.liumingye.cn/music/abc123")).toBe(
-      "https://so.liumingye.cn/music/abc123",
+    expect(escapeXml("https://so.liumingye.cn/source/abc123")).toBe(
+      "https://so.liumingye.cn/source/abc123",
     );
   });
 });
@@ -114,16 +102,13 @@ describe("clampTotal / totalPages", () => {
 });
 
 describe("parseSitemapName", () => {
-  it("识别 static / source / music 三种分片", () => {
+  it("识别 static / source 两种分片", () => {
     expect(parseSitemapName("static.xml")).toEqual({ kind: "static" });
     expect(parseSitemapName("source-1.xml")).toEqual({
       kind: "source",
       page: 1,
     });
-    expect(parseSitemapName("music-12.xml")).toEqual({
-      kind: "music",
-      page: 12,
-    });
+    expect(parseSitemapName("music-12.xml")).toBeNull();
   });
 
   it("非法文件名一律返回 null（调用方 404）", () => {
@@ -208,7 +193,7 @@ describe("renderUrlset", () => {
   it("输出合法的 urlset 骨架并转义 loc", () => {
     const xml = renderUrlset([
       {
-        loc: "https://x.cn/music/a?b=1&c=2",
+        loc: "https://x.cn/source/a?b=1&c=2",
         lastmod: "2026-01-01T00:00:00.000Z",
         changefreq: "weekly",
         priority: "0.7",
@@ -219,7 +204,7 @@ describe("renderUrlset", () => {
     expect(xml).toContain(
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     );
-    expect(xml).toContain("<loc>https://x.cn/music/a?b=1&amp;c=2</loc>");
+    expect(xml).toContain("<loc>https://x.cn/source/a?b=1&amp;c=2</loc>");
     expect(xml).toContain("<lastmod>2026-01-01T00:00:00.000Z</lastmod>");
     expect(xml.trimEnd().endsWith("</urlset>")).toBe(true);
   });
