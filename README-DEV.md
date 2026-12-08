@@ -14,7 +14,7 @@ GitHub aishangwuji/polaris-search (private)
         │
         ├─ GitHub Actions：构建镜像 → 推送 GHCR（latest + sha-<提交短哈希>）
         ▼
-控制机 bash D:\Projects\yunwei\scripts\xiageba\deploy-xiageba.sh
+控制机 bash D:\Projects\yunwei\scripts\polaris\deploy-polaris.sh
         │
         ├─ 等待该提交的 CI 成功
         ├─ 按 sha 标签拉取镜像 → 滚动重启 → 健康检查

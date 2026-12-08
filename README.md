@@ -90,7 +90,7 @@ docs/agent-ops/     Agent 运维技能与系统提示词
 
 ```text
 push main → GitHub Actions → ghcr.io/aishangwuji/polaris-search:sha-<短哈希>
-控制机 → deploy-xiageba.sh → 等待 CI → 拉镜像 → 滚动重启 → 健康检查 → 清缓存
+控制机 → deploy-polaris.sh → 等待 CI → 拉镜像 → 滚动重启 → 健康检查 → 清缓存
 ```
 
 Compose 项目名保持 `src`，数据卷 `src_pgdata` 不随目录改名而变化。
