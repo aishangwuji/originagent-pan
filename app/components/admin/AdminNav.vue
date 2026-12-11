@@ -36,6 +36,7 @@ import {
   Link2,
   Palette,
   Bot,
+  KeyRound,
 } from "@lucide/vue";
 
 /* =========================================================
@@ -121,6 +122,11 @@ const navItems: NavItem[] = [
     label: "Agent 授权",
     path: "/admin/agent-tokens",
     icon: Bot,
+  },
+  {
+    label: "租户 API",
+    path: "/admin/api-tenants",
+    icon: KeyRound,
   },
   {
     label: "系统配置",

@@ -4,7 +4,7 @@ import { prisma } from "#server/lib/prisma";
 import { getAiChatClient } from "#server/lib/aiClient";
 import "dotenv/config";
 import { cutForSearch, buildTsQuery } from "#server/utils/jieba";
-import { PAN_HOST_MAP } from "#server/api/source/search.get";
+import { PAN_HOST_MAP } from "#server/lib/source-search";
 import { Readable } from "stream";
 import { aiRequestQueue } from "#server/utils/queue"; // 引入刚才写的排队机
 import { getAiSearchConfig } from "#server/api/admin/config/ai-search";

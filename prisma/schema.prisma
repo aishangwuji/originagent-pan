@@ -258,6 +258,71 @@ model StorageFile {
   @@index([createdAt])
 }
 
+/// 开放搜索 API 的租户。一个租户可以持有多个 Key，便于按环境/应用分别吊销。
+model ApiTenant {
+  id        String    @id @default(cuid(2)) @db.VarChar(32)
+  name      String    @db.VarChar(100)
+  contact   String    @default("") @db.VarChar(200)
+  status    Int       @default(1) @db.SmallInt // 1=启用 0=停用，停用后其下所有 Key 立即失效
+  note      String    @default("") @db.VarChar(500)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime? @updatedAt @db.Timestamptz(3)
+  keys      ApiTenantKey[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// 租户 API Key。明文只在签发时返回一次，库内仅存查找 ID、盐与 SHA-256。
+model ApiTenantKey {
+  id         String    @id @default(cuid(2)) @db.VarChar(32)
+  tenantId   String    @db.VarChar(32)
+  tenant     ApiTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name       String    @db.VarChar(100)
+  /// 令牌中的查找 ID（nsk_<keyPrefix>.<secret>），用于定位记录
+  keyPrefix  String    @unique @db.VarChar(24)
+  /// SHA-256(完整令牌 + keySalt)，十六进制
+  keyHash    String    @db.VarChar(64)
+  keySalt    String    @db.VarChar(32)
+  /// 授权的开放接口作用域，空数组视为无权限
+  scopes     String[]  @default([])
+  /// 每日调用上限，0 表示不限
+  dailyQuota Int       @default(2000)
+  /// 每分钟调用上限，0 表示不限
+  rateLimit  Int       @default(120) @db.SmallInt
+  expiresAt  DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  createdBy  String    @default("") @db.VarChar(50)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime? @updatedAt @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([tenantId, revokedAt])
+  @@index([createdAt])
+}
+
+/// 开放 API 调用流水。只记录已识别到 Key 的请求，不保存原始 IP。
+model ApiRequestLog {
+  id          String   @id @default(cuid(2)) @db.VarChar(32)
+  keyId       String   @default("") @db.VarChar(32)
+  tenantId    String   @default("") @db.VarChar(32)
+  action      String   @default("") @db.VarChar(40)
+  method      String   @db.VarChar(10)
+  path        String   @db.VarChar(200)
+  statusCode  Int      @default(200)
+  durationMs  Int      @default(0)
+  resultCount Int      @default(0)
+  /// SHA-256(IP + 进程随机盐) 的截断值，不可逆
+  ipHash      String   @default("") @db.VarChar(32)
+  error       String   @default("") @db.VarChar(300)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([keyId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([createdAt])
+}
+
 /// 外部 Agent 的独立凭证。与管理员账号 / 后台令牌体系完全隔离。
 /// 明文令牌只在创建时返回一次，库内仅保存查找 ID、盐与 SHA-256(完整令牌 + 盐)。
 model AgentToken {

@@ -68,8 +68,8 @@ app/
   stores/           search（搜索历史与类型）
   layouts/          前台与后台布局
 server/
-  api/              搜索、资源、后台、AI、微信、Agent 运维
-  lib/              搜索、缓存、锁、通知、sitemap、运维目录
+  api/              搜索、资源、后台、AI、微信、Agent 运维、租户开放 API
+  lib/              搜索、缓存、锁、通知、sitemap、运维目录、开放 API 鉴权
   tasks/            定时任务（清理、线路告警）
   routes/           sitemap / robots
 prisma/             schema 与迁移
@@ -83,6 +83,19 @@ docs/agent-ops/     Agent 运维技能与系统提示词
 2. 搜索使用 `to_tsquery` + `ts_rank`，按相关度与时间排序。
 3. 后台「系统维护」可触发资源索引重建，并轮询进度。
 4. `/api/source/search` 默认 30 次 / 60 秒，封禁 180 秒；全局限流由 nuxt-api-shield 配置。
+
+## 租户开放 API
+
+后台 **租户 API** 页面可以为外部客户创建租户、签发/吊销 `nsk_...` Token，并设置作用域、每日配额与每分钟限速。租户按「检索 → 选 id → 换链」两步使用：
+
+```text
+POST /api/open/v1/search   关键词检索，返回资源 id
+POST /api/open/v1/resolve  用 id 换取可用分享链接
+POST /api/open/v1/check    批量检测链接有效性（≤20）
+GET  /api/open/v1/meta     分类、热搜词与网盘类型
+```
+
+完整鉴权、作用域、配额与示例见 [docs/open-api.md](./docs/open-api.md)。ALLAPI 以功能名 `netdisk` 接入，凭证只需基础地址与租户 Token。
 
 ## 部署
 
